@@ -57,7 +57,9 @@ et les vérifications de conversion entre instances des gros gabarits
 étant presque linéaire. Le modèle V(E) (`theories/VE/`) compile en une
 minute environ, dont une cinquantaine de secondes pour `Sound.v` (les vérifications de la forme propre des schémas CC et DC en prennent l'essentiel) ; le cadre Mem-SCA (`VE/MemSCA.v`) en demande environ cinq, et la couche DC (`VE/DC.v`) une. Les extensions par définition
 (`Extensions/Definitional.v` et `DefSound.v`) compilent en environ huit
-secondes (deux et six).
+secondes (deux et six). Les triposes (`Models/Tripos.v`, `CCCGen.v`,
+`TriposModel.v`, `Free/TriposFree.v`) compilent en une quinzaine de secondes,
+dont neuf pour `TriposModel.v`.
 
 ## Organisation
 
@@ -193,6 +195,9 @@ dossiers : `SF.Syntax.Terms`, `SF.Calculus.System`, `SF.Logic.Judgment`, `SF.Fun
 | `FrameExamples.v` | le modèle standard de l'arithmétique repassé par la construction générique avec `prop_frame` ; cohérence par `frame_sound_closed` |
 | `PCA.v` | **le cadre d'évidence d'une PCA** (`pca_frame`) : PCA donnée par une application partielle relationnelle et K, S (dont les applications partielles sont des fonctions, pour calculer les réalisateurs) ; expressions, évaluation, **abstraction** en S et K (`lam`, `lval`, `lam_ap`) ; identité, couples, projections ; Φ := parties de A, φ —e→ ψ := e envoie φ dans ψ, ⋀ par réalisateurs retardés (a·K) |
 | `K1.v` | **K1, la PCA de Kleene sur ℕ** : les réalisateurs sont des codes de programmes d'un petit langage universel (entrée, constantes, couples de Cantor et projections, successeur, test à zéro, **appel universel**), exécutés par un interprète à carburant (`eval`) ; a·b ↓ c := le programme a sur b s'arrête sur c ; monotonie en carburant, **déterminisme** (`ap_det` : PCA au sens strict) ; K et S sont des programmes qui fabriquent des codes (gabarits `tpl`) ; l'équivalence avec les fonctions μ-récursives n'est pas prouvée |
+| `Tripos.v` | **triposes au-dessus d'une CCC quelconque** (`tripos`) : une hyperdoctrine de Heyting, des quantificateurs ∀ ⊣ et ⊣ ∃ le long de *toutes* les projections X × Y → X avec Beck–Chevalley le long de *tous* les morphismes (sens non trivial demandé, l'autre déduit : `all_bc`, `ex_bc`), l'égalité de Lawvere sur chaque objet, un **prédicat générique** σ ∈ H(Ω) avec χ_p*(σ) ≡ p ; calcul à équivalence près (`peq`) ; **égalité avec paramètres** déduite de l'égalité sans paramètres par ∀ et Beck–Chevalley (`eq_least_param`) ; triposes booléens (`tboolean`) |
+| `CCCGen.v` | **systèmes engendrés dans une CCC quelconque** : si les données valident les règles génératrices, elles valident toute la conversion (`ccc_generated`), pourvu que les homsets soient **propositionnels** (`prop_homs` : ≈ vit dans `Type`, la conversion dans `Prop`) ; le modèle du calcul engendré (`gen_model`) ; ⟦[ι b]⟧ = 1 × ⟦b⟧^1 et l'évaluation au point (`d1`, `d1_lam0`) |
+| `TriposModel.v` | **modèles à valeurs dans un tripos** : pour une logique d'ordre (n,p), un modèle du calcul par Lawvere–Lambek–Scott et T₀ ∈ H(⟦P⟧), ⟦φ⟧ ≡ ⟦φ⟧ₜ*(T₀) (`interp_stm`) ; si les symboles logiques sont **standard** (hypothèses sur les seuls morphismes ⟦f⟧ : connecteurs des fibres, ∀/∃ du tripos, égalité de Lawvere), structure d'ordre (n,p) (`tripos_order_structure`), modèle de la logique intuitionniste d'ordre (n,p) (`tripos_lmodel`), classique si le tripos est booléen (`tripos_corder_sound`) ; correction ⋀Ξ ≤ φ dans H(⟦Γ⟧) (`tripos_sound`) |
 
 ### `theories/HA/` : HA_ω^{ω,ω} avec types inductifs, sa traduction dans le système libre, ses modèles
 
@@ -269,6 +274,7 @@ ce qui évite toute extensionnalité fonctionnelle.
 |---|---|
 | `Free.v` | pour un type `S` de sortes de base, des bornes (n, p) et une famille `K` de constantes : les types simples sur S et O (`fty`, grades `tgr`, sortes de base de grade (0,0)) restreints à ceux dont le grade est sous (n, p) (`srt`, appartenance booléenne `inb`) ; la signature `fsym` (λ et app pour toutes les flèches présentes, connecteurs, ∀, ∃, = pour toutes les sortes quantifiables, constantes de K) ; les instances `Functional`, `Graded`, **`Bounded n p`**, `PropGrade`, connecteurs, `Quantifiers n p` ; le **système libre** `Free` (calcul β, logique intuitionniste d'ordre (n, p), aucun axiome) et sa version classique `FreeC` ; `Theory CR DR`, qui ajoute des règles de calcul et de déduction, et `free_in_theory` ; le cas **(ω,ω)** (`osort`, `Free_omega`, `FreeC_omega`), où toute sorte est quantifiable (`o_quantifiable`) |
 | `Examples.v` | une sorte ι, une constante c et une relation R ; en (ω,ω) : ⊢ ∀x. x = x, ⊢ ∀P : ι → O. ∀x. P(x) ⇒ P(x) (quantification sur les prédicats), (λx. R x x) c ⊢ R c c par β ; à l'ordre (1,1), ι → O est une sorte non quantifiable et (ι → O) → O n'est pas une sorte |
+| `TriposFree.v` | **tout tripos est un modèle du système libre** : pour un tripos sur une CCC à homsets propositionnels, un objet par sorte de base et un morphisme par constante, ⟦O⟧ = Ω, ⟦a → b⟧ = ⟦b⟧^(1 × ⟦a⟧^1), λ et app par curryfication et évaluation, connecteurs, ∀ₛ, ∃ₛ, =ₛ par les **morphismes caractéristiques** (prédicat générique) des opérations du tripos ; β valide (`tf_beta`) ; modèle de `Free` (`tripos_free_lmodel`), de `FreeC` pour un tripos booléen (`tripos_freec_lmodel`), correction (`tripos_free_sound`, `tripos_free_sound_closed`), cas (ω,ω) (`tripos_free_omega_lmodel`) |
 
 ### `theories/Checker/` : vers un vérificateur certifié (en cours)
 
@@ -575,6 +581,21 @@ Les quatre instances sont prouvées **sans axiome** (`Print Assumptions`).
   double inclusion, comme dans `PCA.v`). Seuls ⊤, ∧, ⇒ et ⋀ (sur les parties de Φ) sont primitifs ; ⊥, ∨ et ∃
   sont codés en quantifiant sur Φ lui-même. Le cas Φ = Prop redonne la
   sémantique tarskienne.
+- **Triposes sur une base quelconque.** Les triposes (`Tripos.v`) sont pris
+  au-dessus d'une CCC quelconque et non de Set, pour pouvoir changer de
+  catégorie de base (setoïdes, assemblées…). Beck–Chevalley n'est demandé
+  que dans le sens non trivial, et l'égalité sans paramètres : la forme
+  paramétrée, celle qu'utilisent les modèles, s'en déduit. Le prédicat
+  générique ne sert pas à la correction d'un modèle donné (`TriposModel.v`
+  ne l'utilise pas) mais à sa **construction** pour le système libre : les
+  connecteurs, ∀ₛ, ∃ₛ et =ₛ y sont des constantes du calcul, qu'il faut
+  interpréter par des morphismes de C ; on prend les morphismes
+  caractéristiques des opérations du tripos (`TriposFree.v`). Dans
+  `TriposModel.v`, l'hypothèse « symboles standard » porte sur les seuls
+  morphismes ⟦f⟧ ; la compatibilité avec toutes les formules s'en déduit
+  par le calcul de `stm`. Pour valider β par récurrence sur la conversion,
+  on demande que les homsets de la base soient propositionnels
+  (`prop_homs`), ce qui est le cas des catégories de setoïdes.
 - **Complétude structurelle d'ordre (n,p).** Le modèle syntaxique porte aussi
   des structures de quantification et d'égalité pour chaque sorte
   quantifiable. Pour l'égalité, E_Γ est la formule x₁ = x₀ ; sa minimalité
@@ -774,7 +795,13 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   qui redonnent les données. L'hypothèse de validation `Hc` porte sur toutes
   les conversions. Dans une CCC quelconque, on ne peut pas la déduire des
   seules règles génératrices : `gconv` est dans `Prop` et `≈` dans `Type`.
-  Dans `PSet`, où `≈` est dans `Prop`, c'est fait (`pset_generated`).
+  On le fait dans `PSet` (`pset_generated`) et, plus généralement, dans
+  toute CCC à homsets propositionnels (`CCCGen.ccc_generated`).
+- Triposes (`Tripos.v`, `TriposFree.v`) : aucune instance n'est encore
+  construite dans ce cadre général (le tripos d'un cadre d'évidence existe
+  sous une forme ad hoc dans `FrameModel.v`, sur `PSet` et pour les seules
+  projections syntaxiques). Le prédicat générique est faible (χ_p n'est
+  pas unique), comme chez Pitts.
 - Cadres d'évidence : la définition est une reformulation (⇒ et ⋀ séparés,
   les parties de Φ étant des prédicats Φ → Prop) de celle de
   Cohen–Miquey–Tate, dont l'équivalence n'est pas prouvée. Le cadre de réalisabilité d'une PCA est construit
