@@ -87,6 +87,7 @@ theories/Models/K1.v
 theories/Models/Tripos.v
 theories/Models/CCCGen.v
 theories/Models/QE.v
+theories/Models/PreAsm.v
 theories/Models/TriposModel.v
 theories/HA/Signature.v
 theories/HA/Closure.v
@@ -134,3 +135,4 @@ theories/Free/Free.v
 theories/Free/Examples.v
 theories/Free/TriposFree.v
 theories/Free/QEFree.v
+theories/Free/PreAsmFree.v

@@ -60,7 +60,8 @@ minute environ, dont une cinquantaine de secondes pour `Sound.v` (les vérificat
 secondes (deux et six). Les triposes (`Models/Tripos.v`, `CCCGen.v`,
 `TriposModel.v`, `Free/TriposFree.v`) compilent en une quinzaine de secondes,
 dont neuf pour `TriposModel.v` ; Q[E] (`Models/QE.v`) en deux secondes, et
-son instance du système libre (`Free/QEFree.v`) en une douzaine.
+son instance du système libre (`Free/QEFree.v`) en une douzaine ; les
+pré-assemblées (`Models/PreAsm.v`, `Free/PreAsmFree.v`) en deux secondes.
 
 ## Organisation
 
@@ -200,6 +201,7 @@ dossiers : `SF.Syntax.Terms`, `SF.Calculus.System`, `SF.Logic.Judgment`, `SF.Fun
 | `CCCGen.v` | **systèmes engendrés dans une CCC quelconque** : si les données valident les règles génératrices, elles valident toute la conversion (`ccc_generated`), pourvu que les homsets soient **propositionnels** (`prop_homs` : ≈ vit dans `Type`, la conversion dans `Prop`) ; le modèle du calcul engendré (`gen_model`) ; ⟦[ι b]⟧ = 1 × ⟦b⟧^1 et l'évaluation au point (`d1`, `d1_lam0`) |
 | `TriposModel.v` | **modèles à valeurs dans un tripos** : pour une logique d'ordre (n,p), un modèle du calcul par Lawvere–Lambek–Scott et T₀ ∈ H(⟦P⟧), ⟦φ⟧ ≡ ⟦φ⟧ₜ*(T₀) (`interp_stm`) ; si les symboles logiques sont **standard** (hypothèses sur les seuls morphismes ⟦f⟧ : connecteurs des fibres, ∀/∃ du tripos, égalité de Lawvere), structure d'ordre (n,p) (`tripos_order_structure`), modèle de la logique intuitionniste d'ordre (n,p) (`tripos_lmodel`), classique si le tripos est booléen (`tripos_corder_sound`) ; correction ⋀Ξ ≤ φ dans H(⟦Γ⟧) (`tripos_sound`) |
 | `QE.v` | **la catégorie Q[E] d'un cadre d'évidence** : objets = types munis d'une **égalité interne** ≈ à valeurs dans Φ, symétrique et transitive uniformément (une PER), existence E(x) := x ≈ x ; morphismes = fonctions **suivies** (x ≈ x' —e→ f x ≈ f x') ; égalité des morphismes réalisée (E(x) —e→ f x ≈ g x), donc des **homsets propositionnels** (`qe_prop_homs`) ; **cartésienne fermée pour tout cadre** (`QE_Terminal`, `QE_Cartesian`, `QE_Closed`), l'exponentielle portant sur toutes les fonctions avec l'égalité extensionnelle ⋀_{x,x'}(x ≈ x' ⇒ f x ≈ g x'), sans extensionnalité de Rocq ; objets discrets (`qdisc`) et **diagonaux** (`qdiag` : x ≈ y := E(x) ∧ x =_L y, les objets de PreAsm[E]) ; **le tripos** (`qe_tripos`) : prédicats compatibles avec ≈, ordre relatif à l'existence, ∀/∃ par ⋀_y(E y ⇒ ·) et ⋁_y(E y ∧ ·), égalité de Lawvere = égalité interne, prédicat générique (Φ, ⇔) |
+| `PreAsm.v` | **les pré-assemblées d'un cadre d'évidence**, version intensionnelle (`PA`) : objets = setoïdes X munis d'un prédicat d'existence E : X → Φ respectueux ; morphismes = fonctions **totales suivies** (E(x) —e→ E(f x)), comparées **point par point pour l'égalité du métalangage** (et non par l'égalité interne ~ de Kleene), d'où des homsets propositionnels (`pa_prop_homs`) ; **cartésienne fermée pour tout cadre, sans (F1)** (`PA_Terminal`, `PA_Cartesian`, `PA_Closed`) : l'exponentielle est celle, faible, de PreAsm[E] (toutes les fonctions, E(f) := ⋀_x (E x ⇒ E(f x))), qui ne devient faible qu'après quotient par ~ ; **le tripos** (`pa_tripos`) : prédicats respectueux, ordre relatif à l'existence, ∀/∃ par ⋀_y(E y ⇒ ·) et ⋁_y(E y ∧ ·), égalité de Lawvere = **égalité de Leibniz** relative aux prédicats respectueux, prédicat générique (Φ, ⊤) avec σ = id |
 
 ### `theories/HA/` : HA_ω^{ω,ω} avec types inductifs, sa traduction dans le système libre, ses modèles
 
@@ -278,6 +280,7 @@ ce qui évite toute extensionnalité fonctionnelle.
 | `Examples.v` | une sorte ι, une constante c et une relation R ; en (ω,ω) : ⊢ ∀x. x = x, ⊢ ∀P : ι → O. ∀x. P(x) ⇒ P(x) (quantification sur les prédicats), (λx. R x x) c ⊢ R c c par β ; à l'ordre (1,1), ι → O est une sorte non quantifiable et (ι → O) → O n'est pas une sorte |
 | `TriposFree.v` | **tout tripos est un modèle du système libre** : pour un tripos sur une CCC à homsets propositionnels, un objet par sorte de base, un morphisme par constante et un **rétract d'exponentielle** pour les sortes flèches (`arr_retract` : W(A, B) avec lam : B^⟦A⟧ → W et app : W → B^⟦A⟧, app ∘ lam = id, une exponentielle faible à la Hayashi–Martini ; le cas strict est `exp_retract`), ⟦O⟧ = Ω, ⟦a → b⟧ = W(⟦a⟧, ⟦b⟧), λ par curryfication puis lam, app par app puis évaluation (β est validé, ni η ni l'extensionnalité quand app n'est pas mono), connecteurs, ∀ₛ, ∃ₛ, =ₛ par les **morphismes caractéristiques** (prédicat générique) des opérations du tripos ; β valide (`tf_beta`) ; modèle de `Free` (`tripos_free_lmodel`), de `FreeC` pour un tripos booléen (`tripos_freec_lmodel`), correction (`tripos_free_sound`, `tripos_free_sound_closed`), cas (ω,ω) (`tripos_free_omega_lmodel`) |
 | `QEFree.v` | **le système libre dans Q[E]**, pour tout cadre (`qe_free_lmodel`, `qe_free_omega_lmodel`) ; dans un cadre cohérent, le système libre ne prouve pas ⊥ (`qe_free_consistent`) ; avec `prop_frame`, l'objet terminal pour les sortes de base et des éléments par défaut pour les constantes : **le système libre est cohérent**, pour toute signature et tout ordre (n,p) (`free_consistent`) |
+| `PreAsmFree.v` | **le système libre dans les pré-assemblées** (`pa_free_lmodel`, `pa_free_omega_lmodel`) : le modèle **intensionnel**, où A → B est l'exponentielle de `PA` et Ω = (Φ, ⊤) avec l'égalité de Leibniz, sans extensionnalité des fonctions ni des propositions imposée ; cohérence pour un cadre cohérent (`pa_free_consistent`) |
 
 ### `theories/Checker/` : vers un vérificateur certifié (en cours)
 
@@ -604,13 +607,24 @@ Les quatre instances sont prouvées **sans axiome** (`Print Assumptions`).
   par le calcul de `stm`. Pour valider β par récurrence sur la conversion,
   on demande que les homsets de la base soient propositionnels
   (`prop_homs`), ce qui est le cas des catégories de setoïdes.
-- **Q[E] plutôt que PreAsm[E].** Dans Q[E], chaque objet porte son égalité
-  interne : c'est elle, et non l'égalité de Rocq, qui fait de l'exponentielle
-  (toutes les fonctions, égalité extensionnelle) une vraie exponentielle,
-  sans extensionnalité fonctionnelle ni logique classique, pour *tout*
-  cadre. PreAsm[E], où l'égalité est celle de Leibniz sur le support, ne
-  devient cartésienne fermée que sous (F1) et au prix d'arguments
-  classiques ; on la voit comme la sous-catégorie des objets diagonaux.
+- **Q[E] pour les versions extensionnelles.** Dans Q[E], chaque objet
+  porte son égalité interne : c'est elle, et non l'égalité de Rocq, qui
+  fait de l'exponentielle (toutes les fonctions, égalité extensionnelle)
+  une vraie exponentielle, sans extensionnalité fonctionnelle ni logique
+  classique, pour *tout* cadre.
+- **PreAsm[E] pour les versions intensionnelles.** La faiblesse de
+  l'exponentielle de PreAsm[E] ne vient que du quotient des morphismes par
+  l'égalité interne ~ de Kleene : deux fonctions qui ne diffèrent qu'en des
+  points sans réalisateur y sont identifiées, alors que leurs codes restent
+  distincts dans l'exponentielle. Si l'on compare les morphismes (fonctions
+  totales suivies, sur des setoïdes) par l'égalité **du métalangage**, point
+  par point, cette même exponentielle devient une vraie exponentielle,
+  pour tout cadre, sans (F1) ni raisonnement classique (`PreAsm.v`). Le
+  tripos et le système libre s'y construisent alors comme pour Q[E], et
+  donnent directement le modèle intensionnel : pas besoin de passer par un
+  rétract d'exponentielle ni par un second niveau. Les setoïdes jouent le
+  rôle de la méta-théorie ensembliste extensionnelle des notes ; avec des
+  supports nus, ξ demanderait l'extensionnalité fonctionnelle de Rocq.
 - **Complétude structurelle d'ordre (n,p).** Le modèle syntaxique porte aussi
   des structures de quantification et d'égalité pour chaque sorte
   quantifiable. Pour l'égalité, E_Γ est la formule x₁ = x₀ ; sa minimalité
@@ -812,15 +826,13 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   seules règles génératrices : `gconv` est dans `Prop` et `≈` dans `Type`.
   On le fait dans `PSet` (`pset_generated`) et, plus généralement, dans
   toute CCC à homsets propositionnels (`CCCGen.ccc_generated`).
-- Triposes (`Tripos.v`, `TriposFree.v`) : la seule instance construite dans
-  ce cadre général est celle de Q[E] (`QE.v`), où les flèches sont
-  extensionnelles. PreAsm[E] (exponentielles faibles, non extensionnelle)
-  n'est formalisée que par ses objets, les objets diagonaux de Q[E]
-  (`qdiag`) : sa clôture cartésienne sous (F1) et le rétract de
-  l'exponentielle faible demandent des raisonnements classiques du
-  métalangage (décider l'appartenance au support, passer de l'égalité interne
-  à l'égalité méta). Le prédicat générique est faible (χ_p n'est pas
-  unique), comme chez Pitts.
+- Triposes (`Tripos.v`, `TriposFree.v`) : deux instances sont construites,
+  Q[E] (`QE.v`, flèches extensionnelles) et les pré-assemblées à égalité
+  méta des morphismes (`PreAsm.v`, flèches intensionnelles). La catégorie
+  PreAsm[E] des notes (morphismes partiels internement totaux, quotient par
+  ~), et la chaîne de foncteurs PreAsm[E] → 𝒟 → Set[E], ne sont pas encore
+  formalisées. Le prédicat générique est faible (χ_p n'est pas unique),
+  comme chez Pitts.
 - Cadres d'évidence : la définition est une reformulation (⇒ et ⋀ séparés,
   les parties de Φ étant des prédicats Φ → Prop) de celle de
   Cohen–Miquey–Tate, dont l'équivalence n'est pas prouvée. Le cadre de réalisabilité d'une PCA est construit
