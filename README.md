@@ -62,7 +62,7 @@ secondes (deux et six). Les triposes (`Models/Tripos.v`, `CCCGen.v`,
 dont neuf pour `TriposModel.v` ; Q[E] (`Models/QE.v`) en deux secondes, et
 son instance du système libre (`Free/QEFree.v`) en une douzaine ; les
 pré-assemblées (`Models/PreAsm.v`, `Free/PreAsmFree.v`) en deux secondes, et
-PreAsm[E] à morphismes partiels (`Topos/PreAsmP.v`) en deux secondes aussi.
+PreAsm[E] à morphismes partiels (`Topos/PreAsmP.v`) en trois secondes.
 
 ## Organisation
 
@@ -198,7 +198,7 @@ dossiers : `SF.Syntax.Terms`, `SF.Calculus.System`, `SF.Logic.Judgment`, `SF.Fun
 | `FrameExamples.v` | le modèle standard de l'arithmétique repassé par la construction générique avec `prop_frame` ; cohérence par `frame_sound_closed` |
 | `PCA.v` | **le cadre d'évidence d'une PCA** (`pca_frame`) : PCA donnée par une application partielle relationnelle et K, S (dont les applications partielles sont des fonctions, pour calculer les réalisateurs) ; expressions, évaluation, **abstraction** en S et K (`lam`, `lval`, `lam_ap`) ; identité, couples, projections ; Φ := parties de A, φ —e→ ψ := e envoie φ dans ψ, ⋀ par réalisateurs retardés (a·K) |
 | `K1.v` | **K1, la PCA de Kleene sur ℕ** : les réalisateurs sont des codes de programmes d'un petit langage universel (entrée, constantes, couples de Cantor et projections, successeur, test à zéro, **appel universel**), exécutés par un interprète à carburant (`eval`) ; a·b ↓ c := le programme a sur b s'arrête sur c ; monotonie en carburant, **déterminisme** (`ap_det` : PCA au sens strict) ; K et S sont des programmes qui fabriquent des codes (gabarits `tpl`) ; l'équivalence avec les fonctions μ-récursives n'est pas prouvée |
-| `Tripos.v` | **triposes au-dessus d'une CCC quelconque** (`tripos`) : une hyperdoctrine de Heyting, des quantificateurs ∀ ⊣ et ⊣ ∃ le long de *toutes* les projections X × Y → X avec Beck–Chevalley le long de *tous* les morphismes (sens non trivial demandé, l'autre déduit : `all_bc`, `ex_bc`), l'égalité de Lawvere sur chaque objet, un **prédicat générique** σ ∈ H(Ω) avec χ_p*(σ) ≡ p ; calcul à équivalence près (`peq`) ; **égalité avec paramètres** déduite de l'égalité sans paramètres par ∀ et Beck–Chevalley (`eq_least_param`) ; triposes booléens (`tboolean`) |
+| `Tripos.v` | **triposes au-dessus d'une catégorie cartésienne quelconque** (`tripos` ; la clôture n'est demandée que pour construire des modèles, d'où des triposes aussi sur des bases à exponentielles faibles) : une hyperdoctrine de Heyting, des quantificateurs ∀ ⊣ et ⊣ ∃ le long de *toutes* les projections X × Y → X avec Beck–Chevalley le long de *tous* les morphismes (sens non trivial demandé, l'autre déduit : `all_bc`, `ex_bc`), l'égalité de Lawvere sur chaque objet, un **prédicat générique** σ ∈ H(Ω) avec χ_p*(σ) ≡ p ; calcul à équivalence près (`peq`) ; **égalité avec paramètres** déduite de l'égalité sans paramètres par ∀ et Beck–Chevalley (`eq_least_param`) ; triposes booléens (`tboolean`) |
 | `CCCGen.v` | **systèmes engendrés dans une CCC quelconque** : si les données valident les règles génératrices, elles valident toute la conversion (`ccc_generated`), pourvu que les homsets soient **propositionnels** (`prop_homs` : ≈ vit dans `Type`, la conversion dans `Prop`) ; le modèle du calcul engendré (`gen_model`) ; ⟦[ι b]⟧ = 1 × ⟦b⟧^1 et l'évaluation au point (`d1`, `d1_lam0`) |
 | `TriposModel.v` | **modèles à valeurs dans un tripos** : pour une logique d'ordre (n,p), un modèle du calcul par Lawvere–Lambek–Scott et T₀ ∈ H(⟦P⟧), ⟦φ⟧ ≡ ⟦φ⟧ₜ*(T₀) (`interp_stm`) ; si les symboles logiques sont **standard** (hypothèses sur les seuls morphismes ⟦f⟧ : connecteurs des fibres, ∀/∃ du tripos, égalité de Lawvere), structure d'ordre (n,p) (`tripos_order_structure`), modèle de la logique intuitionniste d'ordre (n,p) (`tripos_lmodel`), classique si le tripos est booléen (`tripos_corder_sound`) ; correction ⋀Ξ ≤ φ dans H(⟦Γ⟧) (`tripos_sound`) |
 | `QE.v` | **la catégorie Q[E] d'un cadre d'évidence** : objets = types munis d'une **égalité interne** ≈ à valeurs dans Φ, symétrique et transitive uniformément (une PER), existence E(x) := x ≈ x ; morphismes = fonctions **suivies** (x ≈ x' —e→ f x ≈ f x') ; égalité des morphismes réalisée (E(x) —e→ f x ≈ g x), donc des **homsets propositionnels** (`qe_prop_homs`) ; **cartésienne fermée pour tout cadre** (`QE_Terminal`, `QE_Cartesian`, `QE_Closed`), l'exponentielle portant sur toutes les fonctions avec l'égalité extensionnelle ⋀_{x,x'}(x ≈ x' ⇒ f x ≈ g x'), sans extensionnalité de Rocq ; objets discrets (`qdisc`) et **diagonaux** (`qdiag` : x ≈ y := E(x) ∧ x =_L y, les objets de PreAsm[E]) ; **le tripos** (`qe_tripos`) : prédicats compatibles avec ≈, ordre relatif à l'existence, ∀/∃ par ⋀_y(E y ⇒ ·) et ⋁_y(E y ∧ ·), égalité de Lawvere = égalité interne, prédicat générique (Φ, ⇔) |
@@ -285,13 +285,14 @@ ce qui évite toute extensionnalité fonctionnelle.
 
 ### `theories/Topos/` : de PreAsm[E] au topos Set[E] (en cours)
 
-Feuille de route : PreAsm[E] des notes, foncteur de comparaison depuis les
+Feuille de route : PreAsm[E] des notes, ses limites finies, son
+exponentielle faible, son tripos et le foncteur de comparaison depuis les
 pré-assemblées à égalité méta (fait) ; foncteur graphe vers 𝒟 ; 𝒟_ex/reg ≃ Set[E].
 Le dossier utilise la déduction naturelle pour les évidences de `VE/ND.v`.
 
 | Fichier | Contenu |
 |---|---|
-| `PreAsmP.v` | **PreAsm[E] des notes, pour tout cadre** (`PAP`) : objets ceux de `PA` (le cas discret est celui des notes) ; morphismes = **fonctions partielles données par leur graphe** (`pmap` : relation respectueuse, fonctionnelle à ≡ près), **suivies sur le domaine**, et **internement totales** (Tot : E(x) ≤ [x ∈ dom f], appartenance de Leibniz `lmem`) ; égalité = **égalité de Kleene interne** (`pm_eq` : E(x) ≤ ∃y. f(x) ≃ y ∧ g(x) ≃ y, où f(x) ≃ y := ⋁_{(d,w) ∈ f} x =_L d ∧ w =_L y, `rval`) ; logique des valeurs : totalité (`rval_tot`), transport de l'existence (`rval_E`), **unicité interne** (`rval_uniq`), composition (`rval_comp`), couples (`rval_fork`, `leib_pair`) ; deux graphes inclus l'un dans l'autre sont égaux (`pm_eq_incl`) ; composition (Tot se compose par transports de Leibniz), lois de catégorie à ∼ près, homsets propositionnels (`pap_prop_homs`), **objet terminal et produits** avec leur propriété universelle (`PAP_Terminal`, `PAP_Cartesian`) ; **foncteur de comparaison** `PAJ : PA F → PAP` (identité sur les objets, graphe d'une fonction totale) ; aucune hypothèse sur le cadre, pas même la vacuité de ⊥ |
+| `PreAsmP.v` | **PreAsm[E] des notes, pour tout cadre** (`PAP`) : objets ceux de `PA` (le cas discret est celui des notes) ; morphismes = **fonctions partielles données par leur graphe** (`pmap` : relation respectueuse, fonctionnelle à ≡ près), **suivies sur le domaine**, et **internement totales** (Tot : E(x) ≤ [x ∈ dom f], appartenance de Leibniz `lmem`) ; égalité = **égalité de Kleene interne** (`pm_eq` : E(x) ≤ ∃y. f(x) ≃ y ∧ g(x) ≃ y, où f(x) ≃ y := ⋁_{(d,w) ∈ f} x =_L d ∧ w =_L y, `rval`) ; logique des valeurs : totalité (`rval_tot`), transport de l'existence (`rval_E`), **unicité interne** (`rval_uniq`), composition (`rval_comp`), couples (`rval_fork`, `leib_pair`) ; deux graphes inclus l'un dans l'autre sont égaux (`pm_eq_incl`) ; composition (Tot se compose par transports de Leibniz), lois de catégorie à ∼ près, homsets propositionnels (`pap_prop_homs`), **objet terminal et produits** avec leur propriété universelle (`PAP_Terminal`, `PAP_Cartesian`) ; **égalisateurs** par restriction, (X, E(x) ∧ ∃y. f(x) ≃ y ∧ g(x) ≃ y) (`pequ`, `pequ_eq`, factorisation `pequ_lift`, `pequ_lift_fac`, unicité `pequ_mono`) ; **exponentielle faible** (`paexpw`) : les fonctions **partielles** Y ⇀ Z (graphes, `pgraph`) avec E(φ) := ∀y. E(y) ⊃ ⋁_{z ∣ φ(y,z)} E(z), évaluation `peval`, curryfication `pcurryw` (la section h(x, ·)), β (`pcurryw_beta`), sans unicité ; **le tripos** (`pap_tripos`) : réindexation f*(q)(x) := ∃y. f(x) ≃ y ∧ q(y) le long des flèches partielles (`preidxP`, hyperdoctrine `pap_hd`), ∀, ∃, égalité de Leibniz et prédicat générique (Φ, ⊤) transférés de `PA` (`pj_reidx`, `reidxP_pj`), Beck–Chevalley prouvé directement (`rval_first`) ; **foncteur de comparaison** `PAJ : PA F → PAP` (identité sur les objets, graphe d'une fonction totale) ; aucune hypothèse sur le cadre, pas même la vacuité de ⊥ |
 
 ### `theories/Checker/` : vers un vérificateur certifié (en cours)
 
@@ -841,9 +842,11 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   Q[E] (`QE.v`, flèches extensionnelles) et les pré-assemblées à égalité
   méta des morphismes (`PreAsm.v`, flèches intensionnelles). La catégorie
   PreAsm[E] des notes (morphismes partiels internement totaux, quotient par
-  ~) est formalisée (`Topos/PreAsmP.v`) avec ses produits, mais pas encore
-  ses égalisateurs, ses exponentielles faibles ni son tripos ; la suite de
-  la chaîne de foncteurs PreAsm[E] → 𝒟 → Set[E] reste à faire. Le
+  ~) est formalisée (`Topos/PreAsmP.v`) avec ses limites finies, son
+  exponentielle faible et son tripos ; le modèle du système libre n'y est
+  pas instancié (`TriposFree.v` demande une base cartésienne fermée, pour
+  les lieurs), et la suite de la chaîne de foncteurs
+  PreAsm[E] → 𝒟 → Set[E] reste à faire. Le
   prédicat générique est faible (χ_p n'est pas unique), comme chez Pitts.
 - Cadres d'évidence : la définition est une reformulation (⇒ et ⋀ séparés,
   les parties de Φ étant des prédicats Φ → Prop) de celle de

@@ -330,9 +330,9 @@ Definition pchi {X : pa} (p : ppred X) : pa_mor X paOm :=
   Build_pa_mor X paOm (Build_pmor X (fprop F) (fun x => p x) (fun x x' H => pp_proper p H))
     (ex_intro (fun e => forall x : X, pa_E x —[e]→ ftop) e_top (fun _ => f_top F _)).
 
-Definition pa_tripos : @tripos PA PA_Terminal PA_Cartesian PA_Closed.
+Definition pa_tripos : @tripos PA PA_Terminal PA_Cartesian.
 Proof.
-  refine (@Build_tripos PA PA_Terminal PA_Cartesian PA_Closed pa_hd pall pexi _ _ _ _ peqp _ _ paOm psig (fun X p => pchi p) _ _).
+  refine (@Build_tripos PA PA_Terminal PA_Cartesian pa_hd pall pexi _ _ _ _ peqp _ _ paOm psig (fun X p => pchi p) _ _).
   - (* ∀ *) intros X Y q p. split.
     + intros [e H]. eexists. intros x. apply f_gen. intros y. apply f_lam.
       eapply f_comp; [|apply (H (x, y))]. apply f_pair; [|eapply f_comp; [apply f_fst|apply f_snd]].

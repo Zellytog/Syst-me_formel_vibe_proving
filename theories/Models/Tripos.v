@@ -25,7 +25,7 @@ From SF.Models Require Import Hyperdoctrine.
 
 Set Default Proof Using "All".
 
-Record tripos (C : Category) {CT : @Terminal C} {CC : @Cartesian C} {CL : @Closed C CC} := {
+Record tripos (C : Category) {CT : @Terminal C} {CC : @Cartesian C} := {
   tp_hd :> hyperdoctrine C;
   tp_all : forall X Y, pred tp_hd (X × Y) -> pred tp_hd X;
   tp_ex : forall X Y, pred tp_hd (X × Y) -> pred tp_hd X;
@@ -47,13 +47,13 @@ Record tripos (C : Category) {CT : @Terminal C} {CC : @Cartesian C} {CL : @Close
   tp_chi_r : forall X (p : pred tp_hd X), ple p (reidx (tp_chi X p) tp_sig)
 }.
 
-Arguments tp_hd {C CT CC CL} t.
-Arguments tp_all {C CT CC CL} t X Y p.
-Arguments tp_ex {C CT CC CL} t X Y p.
-Arguments tp_eq {C CT CC CL} t A.
-Arguments tp_Om {C CT CC CL} t.
-Arguments tp_sig {C CT CC CL} t.
-Arguments tp_chi {C CT CC CL} t {X} p.
+Arguments tp_hd {C CT CC} t.
+Arguments tp_all {C CT CC} t X Y p.
+Arguments tp_ex {C CT CC} t X Y p.
+Arguments tp_eq {C CT CC} t A.
+Arguments tp_Om {C CT CC} t.
+Arguments tp_sig {C CT CC} t.
+Arguments tp_chi {C CT CC} t {X} p.
 
 (** ** Égalité de morphismes vers un produit *)
 
@@ -159,7 +159,7 @@ Arguments peq {C H X} p q.
 (** ** Propriétés des triposes *)
 
 Section TriposFacts.
-Context {C : Category} {CT : @Terminal C} {CC : @Cartesian C} {CL : @Closed C CC}.
+Context {C : Category} {CT : @Terminal C} {CC : @Cartesian C}.
 Context (Tr : tripos C).
 
 Local Notation H := (tp_hd Tr).
@@ -280,6 +280,6 @@ Qed.
 End TriposFacts.
 
 (** Un tripos est **booléen** si ses fibres le sont. *)
-Definition tboolean {C : Category} {CT : @Terminal C} {CC : @Cartesian C} {CL : @Closed C CC}
+Definition tboolean {C : Category} {CT : @Terminal C} {CC : @Cartesian C}
   (Tr : tripos C) : Prop :=
   forall X (p : pred (tp_hd Tr) X), ple ptop (por p (pimp p pbot)).

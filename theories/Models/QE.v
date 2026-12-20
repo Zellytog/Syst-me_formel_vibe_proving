@@ -508,7 +508,7 @@ Defined.
 
 Definition qe_tripos : tripos QE.
 Proof.
-  refine (@Build_tripos QE _ _ _ qe_hd qall qexi _ _ _ _ qeqp _ _ qOm qsig (fun X p => qchi p) _ _).
+  refine (@Build_tripos QE _ _ qe_hd qall qexi _ _ _ _ qeqp _ _ qOm qsig (fun X p => qchi p) _ _).
   - (* ∀ adjoint *) intros X Y q p. split.
     + intros [e H]. eexists. intros x. apply f_gen. intros y. apply f_lam.
       eapply f_comp; [|apply (H (x, y))]. apply f_pair; [|eapply f_comp; [apply f_fst|apply f_snd]].
