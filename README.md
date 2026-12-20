@@ -274,7 +274,7 @@ ce qui évite toute extensionnalité fonctionnelle.
 |---|---|
 | `Free.v` | pour un type `S` de sortes de base, des bornes (n, p) et une famille `K` de constantes : les types simples sur S et O (`fty`, grades `tgr`, sortes de base de grade (0,0)) restreints à ceux dont le grade est sous (n, p) (`srt`, appartenance booléenne `inb`) ; la signature `fsym` (λ et app pour toutes les flèches présentes, connecteurs, ∀, ∃, = pour toutes les sortes quantifiables, constantes de K) ; les instances `Functional`, `Graded`, **`Bounded n p`**, `PropGrade`, connecteurs, `Quantifiers n p` ; le **système libre** `Free` (calcul β, logique intuitionniste d'ordre (n, p), aucun axiome) et sa version classique `FreeC` ; `Theory CR DR`, qui ajoute des règles de calcul et de déduction, et `free_in_theory` ; le cas **(ω,ω)** (`osort`, `Free_omega`, `FreeC_omega`), où toute sorte est quantifiable (`o_quantifiable`) |
 | `Examples.v` | une sorte ι, une constante c et une relation R ; en (ω,ω) : ⊢ ∀x. x = x, ⊢ ∀P : ι → O. ∀x. P(x) ⇒ P(x) (quantification sur les prédicats), (λx. R x x) c ⊢ R c c par β ; à l'ordre (1,1), ι → O est une sorte non quantifiable et (ι → O) → O n'est pas une sorte |
-| `TriposFree.v` | **tout tripos est un modèle du système libre** : pour un tripos sur une CCC à homsets propositionnels, un objet par sorte de base et un morphisme par constante, ⟦O⟧ = Ω, ⟦a → b⟧ = ⟦b⟧^(1 × ⟦a⟧^1), λ et app par curryfication et évaluation, connecteurs, ∀ₛ, ∃ₛ, =ₛ par les **morphismes caractéristiques** (prédicat générique) des opérations du tripos ; β valide (`tf_beta`) ; modèle de `Free` (`tripos_free_lmodel`), de `FreeC` pour un tripos booléen (`tripos_freec_lmodel`), correction (`tripos_free_sound`, `tripos_free_sound_closed`), cas (ω,ω) (`tripos_free_omega_lmodel`) |
+| `TriposFree.v` | **tout tripos est un modèle du système libre** : pour un tripos sur une CCC à homsets propositionnels, un objet par sorte de base, un morphisme par constante et un **rétract d'exponentielle** pour les sortes flèches (`arr_retract` : W(A, B) avec lam : B^⟦A⟧ → W et app : W → B^⟦A⟧, app ∘ lam = id, une exponentielle faible à la Hayashi–Martini ; le cas strict est `exp_retract`), ⟦O⟧ = Ω, ⟦a → b⟧ = W(⟦a⟧, ⟦b⟧), λ par curryfication puis lam, app par app puis évaluation (β est validé, ni η ni l'extensionnalité quand app n'est pas mono), connecteurs, ∀ₛ, ∃ₛ, =ₛ par les **morphismes caractéristiques** (prédicat générique) des opérations du tripos ; β valide (`tf_beta`) ; modèle de `Free` (`tripos_free_lmodel`), de `FreeC` pour un tripos booléen (`tripos_freec_lmodel`), correction (`tripos_free_sound`, `tripos_free_sound_closed`), cas (ω,ω) (`tripos_free_omega_lmodel`) |
 
 ### `theories/Checker/` : vers un vérificateur certifié (en cours)
 
@@ -590,7 +590,12 @@ Les quatre instances sont prouvées **sans axiome** (`Print Assumptions`).
   ne l'utilise pas) mais à sa **construction** pour le système libre : les
   connecteurs, ∀ₛ, ∃ₛ et =ₛ y sont des constantes du calcul, qu'il faut
   interpréter par des morphismes de C ; on prend les morphismes
-  caractéristiques des opérations du tripos (`TriposFree.v`). Dans
+  caractéristiques des opérations du tripos (`TriposFree.v`). Les sortes
+  flèches de la langue objet ne sont pas forcément interprétées par les
+  exponentielles de la base : il suffit d'un rétract (`arr_retract`), car le
+  système libre ne demande que β. Les fonctions du métalangage (lieurs,
+  métavariables) restent interprétées par de vraies exponentielles ; c'est
+  là que la base doit être cartésienne fermée. Dans
   `TriposModel.v`, l'hypothèse « symboles standard » porte sur les seuls
   morphismes ⟦f⟧ ; la compatibilité avec toutes les formules s'en déduit
   par le calcul de `stm`. Pour valider β par récurrence sur la conversion,

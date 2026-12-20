@@ -5,11 +5,17 @@
     - un objet ⟦b⟧ de C pour chaque sorte de base b ∈ S ([B]) ;
     - un morphisme pour chaque constante de K ([Ik]).
 
+    - pour les sortes flèches, un **rétract** de l'exponentielle
+      ([arr_retract]) : pour tous objets A, B, un objet W(A, B) et
+      lam : B^⟦A⟧₁ → W(A, B), app : W(A, B) → B^⟦A⟧₁ avec app ∘ lam = id,
+      où ⟦A⟧₁ = 1 × A^1 est l'objet du contexte à une variable (isomorphe
+      à A). C'est une **exponentielle faible** au sens de Hayashi–Martini :
+      β est validé, mais ni η ni l'extensionnalité (app n'est pas mono).
+      Le cas strict W(A, B) = B^⟦A⟧₁ est [exp_retract].
+
     On en tire un modèle du système libre d'ordre (n,p) ([Free]) :
-    - les sortes : ⟦O⟧ = Ω, ⟦a → b⟧ = ⟦b⟧^⟦[ι a]⟧, où
-      ⟦[ι a]⟧ = 1 × ⟦a⟧^1 est l'objet du contexte à une variable
-      (isomorphe à ⟦a⟧ ; ce choix rend λ et app triviaux) ;
-    - λ et app : la curryfication et l'évaluation ;
+    - les sortes : ⟦O⟧ = Ω, ⟦a → b⟧ = W(⟦a⟧, ⟦b⟧) ;
+    - λ : la curryfication suivie de lam ; app : app puis l'évaluation ;
     - les connecteurs, ∀ₛ, ∃ₛ et =ₛ : les morphismes caractéristiques
       χ (pour le prédicat générique) des opérations correspondantes du
       tripos. C'est ici que sert le prédicat générique : dans le système
@@ -39,6 +45,26 @@ Local Notation ι a := (Spec [] a).
 
 Set Default Proof Using "All".
 
+(** ** Rétracts d'exponentielles *)
+
+Record arr_retract {C : Category} {CT : @Terminal C} {CC : @Cartesian C} {CL : @Closed C CC} := {
+  r_obj : obj[C] -> obj[C] -> obj[C];
+  r_lam : forall A B, B ^ (1 × A ^ 1) ~> r_obj A B;
+  r_app : forall A B, r_obj A B ~> B ^ (1 × A ^ 1);
+  r_beta : forall A B, r_app A B ∘ r_lam A B ≈ id
+}.
+
+Arguments arr_retract C {CT CC CL}.
+
+(** Le cas strict : l'exponentielle elle-même. *)
+Definition exp_retract {C : Category} {CT : @Terminal C} {CC : @Cartesian C} {CL : @Closed C CC} :
+  arr_retract C := {|
+  r_obj := fun A B => B ^ (1 × A ^ 1);
+  r_lam := fun A B => id;
+  r_app := fun A B => id;
+  r_beta := fun A B => id_left id
+|}.
+
 Section TriposFree.
 Context {C : Category} {CT : @Terminal C} {CC : @Cartesian C} {CL : @Closed C CC}.
 Context (Tr : tripos C).
@@ -53,6 +79,9 @@ Local Notation sO := (sO (S := S) (n := n) (p := p) hO).
 
 Context (B : S -> obj[C]).
 
+(** L'interprétation des sortes flèches. *)
+Context (Rt : arr_retract C).
+
 (** Les homsets de C sont propositionnels ([CCCGen.prop_homs]) : c'est ce
     qui permet de valider β par récurrence sur la conversion. *)
 Context (Hprop : prop_homs C).
@@ -63,7 +92,7 @@ Fixpoint fsem (t : fty S) : obj[C] :=
   match t with
   | tbase b => B b
   | tO => Om
-  | tarr a b => fsem b ^ (1 × fsem a ^ 1)
+  | tarr a b => r_obj Rt (fsem a) (fsem b)
   end.
 
 Definition So (s : srt) : obj[C] := fsem (proj1_sig s).
@@ -77,12 +106,12 @@ Context (Ik : forall σ, K σ -> ictx (dom σ) ~> So (cod σ)).
 
 Definition lamI {a b c : srt} (w : farr S n p a b c) : ictx [Spec [ι a] b] ~> So c :=
   match w in farr _ _ _ a0 b0 c0 return ictx [Spec [ι a0] b0] ~> So c0 with
-  | farr_i _ _ _ a0 b0 h => exr
+  | farr_i _ _ _ a0 b0 h => r_lam Rt _ _ ∘ exr
   end.
 
 Definition appI {a b c : srt} (w : farr S n p a b c) : ictx [ι c; ι a] ~> So b :=
   match w in farr _ _ _ a0 b0 c0 return ictx [ι c0; ι a0] ~> So b0 with
-  | farr_i _ _ _ a0 b0 h => eval ∘ ((d1 ∘ exr) △ exl)
+  | farr_i _ _ _ a0 b0 h => eval ∘ ((r_app Rt _ _ ∘ (d1 ∘ exr)) △ exl)
   end.
 
 (** Les deux arguments d'un connecteur binaire, et le corps d'un quantificateur. *)
@@ -110,11 +139,13 @@ Local Notation penv := (penv C So).
 
 (** ** β est valide *)
 
-Lemma beta_core {X A0 B0 : obj[C]} (Fv : X ~> B0 ^ (1 × A0 ^ 1)) (U : X ~> A0 ^ 1) (LF : X ~> (B0 ^ (1 × A0 ^ 1)) ^ 1) :
-  d1 ∘ LF ≈ Fv -> (eval ∘ ((d1 ∘ exr) △ exl)) ∘ ((one △ U) △ LF) ≈ eval ∘ (Fv △ (one △ U)).
+Lemma beta_core {X A0 B0 W : obj[C]} (rl : B0 ^ (1 × A0 ^ 1) ~> W) (ra : W ~> B0 ^ (1 × A0 ^ 1))
+  (Hr : ra ∘ rl ≈ id) (Fv : X ~> B0 ^ (1 × A0 ^ 1)) (U : X ~> A0 ^ 1) (LF : X ~> W ^ 1) :
+  d1 ∘ LF ≈ rl ∘ Fv -> (eval ∘ ((ra ∘ (d1 ∘ exr)) △ exl)) ∘ ((one △ U) △ LF) ≈ eval ∘ (Fv △ (one △ U)).
 Proof.
   intros E. rewrite <- comp_assoc. apply compose_respects; [reflexivity|].
-  apply prod_ext; cnorm; [exact E|reflexivity].
+  apply prod_ext; cnorm; [|reflexivity].
+  rewrite E, comp_assoc, Hr. apply id_left.
 Qed.
 
 Lemma tf_beta (k : beta_idx (Sym := fsym)) :
@@ -124,10 +155,13 @@ Proof.
   destruct k as [a [b [c w]]]. destruct w as [a b h].
   set (ρ := penv (beta_ctx a b)).
   set (body := eta (Sym := fsym) (Spec [ι a] b) (Γ := beta_ctx a b) vz).
-  apply beta_core.
+  apply (beta_core (r_lam Rt (So a) (So b)) (r_app Rt (So a) (So b)) (r_beta Rt (So a) (So b))).
   etransitivity;
     [exact (d1_lam0 C So tf_Iy (Γ := beta_ctx a b)
               (@Lam _ fsym (free_functional S n p hO K) a b _ (farr_i S n p a b h) _ body) ρ)|].
+  etransitivity;
+    [exact (symmetry (comp_assoc (r_lam Rt (So a) (So b)) exr (one (x := ictx (beta_ctx a b)) △ stms C So tf_Iy body ρ)))|].
+  apply compose_respects; [reflexivity|].
   etransitivity; [exact (exr_fork (one (x := ictx (beta_ctx a b))) (stms C So tf_Iy body ρ))|].
   exact (stms_eta C So tf_Iy (Γ := beta_ctx a b) (σ := Spec [ι a] b) vz ρ).
 Qed.
@@ -198,8 +232,8 @@ End TriposFree.
 (** ** Le cas (ω,ω) *)
 
 Definition tripos_free_omega_lmodel {C : Category} {CT : @Terminal C} {CC : @Cartesian C} {CL : @Closed C CC}
-  (Tr : tripos C) (S : Type) (K : spec (osrt S) -> Type) (B : S -> obj[C])
+  (Tr : tripos C) (S : Type) (K : spec (osrt S) -> Type) (B : S -> obj[C]) (Rt : arr_retract C)
   (Hprop : prop_homs C)
-  (Ik : forall σ, K σ -> Semantics.ictx C (So Tr S omega omega B) (dom σ) ~> So Tr S omega omega B (cod σ)) :
+  (Ik : forall σ, K σ -> Semantics.ictx C (So Tr S omega omega B Rt) (dom σ) ~> So Tr S omega omega B Rt (cod σ)) :
   lmodel (Free_omega S K) C :=
-  tripos_free_lmodel Tr S omega omega eq_refl K B Hprop Ik.
+  tripos_free_lmodel Tr S omega omega eq_refl K B Rt Hprop Ik.
