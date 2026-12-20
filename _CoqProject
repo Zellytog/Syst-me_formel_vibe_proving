@@ -86,6 +86,7 @@ theories/Models/PCA.v
 theories/Models/K1.v
 theories/Models/Tripos.v
 theories/Models/CCCGen.v
+theories/Models/QE.v
 theories/Models/TriposModel.v
 theories/HA/Signature.v
 theories/HA/Closure.v
@@ -132,3 +133,4 @@ theories/Checker/CheckExamples.v
 theories/Free/Free.v
 theories/Free/Examples.v
 theories/Free/TriposFree.v
+theories/Free/QEFree.v

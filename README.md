@@ -59,7 +59,8 @@ minute environ, dont une cinquantaine de secondes pour `Sound.v` (les vérificat
 (`Extensions/Definitional.v` et `DefSound.v`) compilent en environ huit
 secondes (deux et six). Les triposes (`Models/Tripos.v`, `CCCGen.v`,
 `TriposModel.v`, `Free/TriposFree.v`) compilent en une quinzaine de secondes,
-dont neuf pour `TriposModel.v`.
+dont neuf pour `TriposModel.v` ; Q[E] (`Models/QE.v`) en deux secondes, et
+son instance du système libre (`Free/QEFree.v`) en une douzaine.
 
 ## Organisation
 
@@ -198,6 +199,7 @@ dossiers : `SF.Syntax.Terms`, `SF.Calculus.System`, `SF.Logic.Judgment`, `SF.Fun
 | `Tripos.v` | **triposes au-dessus d'une CCC quelconque** (`tripos`) : une hyperdoctrine de Heyting, des quantificateurs ∀ ⊣ et ⊣ ∃ le long de *toutes* les projections X × Y → X avec Beck–Chevalley le long de *tous* les morphismes (sens non trivial demandé, l'autre déduit : `all_bc`, `ex_bc`), l'égalité de Lawvere sur chaque objet, un **prédicat générique** σ ∈ H(Ω) avec χ_p*(σ) ≡ p ; calcul à équivalence près (`peq`) ; **égalité avec paramètres** déduite de l'égalité sans paramètres par ∀ et Beck–Chevalley (`eq_least_param`) ; triposes booléens (`tboolean`) |
 | `CCCGen.v` | **systèmes engendrés dans une CCC quelconque** : si les données valident les règles génératrices, elles valident toute la conversion (`ccc_generated`), pourvu que les homsets soient **propositionnels** (`prop_homs` : ≈ vit dans `Type`, la conversion dans `Prop`) ; le modèle du calcul engendré (`gen_model`) ; ⟦[ι b]⟧ = 1 × ⟦b⟧^1 et l'évaluation au point (`d1`, `d1_lam0`) |
 | `TriposModel.v` | **modèles à valeurs dans un tripos** : pour une logique d'ordre (n,p), un modèle du calcul par Lawvere–Lambek–Scott et T₀ ∈ H(⟦P⟧), ⟦φ⟧ ≡ ⟦φ⟧ₜ*(T₀) (`interp_stm`) ; si les symboles logiques sont **standard** (hypothèses sur les seuls morphismes ⟦f⟧ : connecteurs des fibres, ∀/∃ du tripos, égalité de Lawvere), structure d'ordre (n,p) (`tripos_order_structure`), modèle de la logique intuitionniste d'ordre (n,p) (`tripos_lmodel`), classique si le tripos est booléen (`tripos_corder_sound`) ; correction ⋀Ξ ≤ φ dans H(⟦Γ⟧) (`tripos_sound`) |
+| `QE.v` | **la catégorie Q[E] d'un cadre d'évidence** : objets = types munis d'une **égalité interne** ≈ à valeurs dans Φ, symétrique et transitive uniformément (une PER), existence E(x) := x ≈ x ; morphismes = fonctions **suivies** (x ≈ x' —e→ f x ≈ f x') ; égalité des morphismes réalisée (E(x) —e→ f x ≈ g x), donc des **homsets propositionnels** (`qe_prop_homs`) ; **cartésienne fermée pour tout cadre** (`QE_Terminal`, `QE_Cartesian`, `QE_Closed`), l'exponentielle portant sur toutes les fonctions avec l'égalité extensionnelle ⋀_{x,x'}(x ≈ x' ⇒ f x ≈ g x'), sans extensionnalité de Rocq ; objets discrets (`qdisc`) et **diagonaux** (`qdiag` : x ≈ y := E(x) ∧ x =_L y, les objets de PreAsm[E]) ; **le tripos** (`qe_tripos`) : prédicats compatibles avec ≈, ordre relatif à l'existence, ∀/∃ par ⋀_y(E y ⇒ ·) et ⋁_y(E y ∧ ·), égalité de Lawvere = égalité interne, prédicat générique (Φ, ⇔) |
 
 ### `theories/HA/` : HA_ω^{ω,ω} avec types inductifs, sa traduction dans le système libre, ses modèles
 
@@ -275,6 +277,7 @@ ce qui évite toute extensionnalité fonctionnelle.
 | `Free.v` | pour un type `S` de sortes de base, des bornes (n, p) et une famille `K` de constantes : les types simples sur S et O (`fty`, grades `tgr`, sortes de base de grade (0,0)) restreints à ceux dont le grade est sous (n, p) (`srt`, appartenance booléenne `inb`) ; la signature `fsym` (λ et app pour toutes les flèches présentes, connecteurs, ∀, ∃, = pour toutes les sortes quantifiables, constantes de K) ; les instances `Functional`, `Graded`, **`Bounded n p`**, `PropGrade`, connecteurs, `Quantifiers n p` ; le **système libre** `Free` (calcul β, logique intuitionniste d'ordre (n, p), aucun axiome) et sa version classique `FreeC` ; `Theory CR DR`, qui ajoute des règles de calcul et de déduction, et `free_in_theory` ; le cas **(ω,ω)** (`osort`, `Free_omega`, `FreeC_omega`), où toute sorte est quantifiable (`o_quantifiable`) |
 | `Examples.v` | une sorte ι, une constante c et une relation R ; en (ω,ω) : ⊢ ∀x. x = x, ⊢ ∀P : ι → O. ∀x. P(x) ⇒ P(x) (quantification sur les prédicats), (λx. R x x) c ⊢ R c c par β ; à l'ordre (1,1), ι → O est une sorte non quantifiable et (ι → O) → O n'est pas une sorte |
 | `TriposFree.v` | **tout tripos est un modèle du système libre** : pour un tripos sur une CCC à homsets propositionnels, un objet par sorte de base, un morphisme par constante et un **rétract d'exponentielle** pour les sortes flèches (`arr_retract` : W(A, B) avec lam : B^⟦A⟧ → W et app : W → B^⟦A⟧, app ∘ lam = id, une exponentielle faible à la Hayashi–Martini ; le cas strict est `exp_retract`), ⟦O⟧ = Ω, ⟦a → b⟧ = W(⟦a⟧, ⟦b⟧), λ par curryfication puis lam, app par app puis évaluation (β est validé, ni η ni l'extensionnalité quand app n'est pas mono), connecteurs, ∀ₛ, ∃ₛ, =ₛ par les **morphismes caractéristiques** (prédicat générique) des opérations du tripos ; β valide (`tf_beta`) ; modèle de `Free` (`tripos_free_lmodel`), de `FreeC` pour un tripos booléen (`tripos_freec_lmodel`), correction (`tripos_free_sound`, `tripos_free_sound_closed`), cas (ω,ω) (`tripos_free_omega_lmodel`) |
+| `QEFree.v` | **le système libre dans Q[E]**, pour tout cadre (`qe_free_lmodel`, `qe_free_omega_lmodel`) ; dans un cadre cohérent, le système libre ne prouve pas ⊥ (`qe_free_consistent`) ; avec `prop_frame`, l'objet terminal pour les sortes de base et des éléments par défaut pour les constantes : **le système libre est cohérent**, pour toute signature et tout ordre (n,p) (`free_consistent`) |
 
 ### `theories/Checker/` : vers un vérificateur certifié (en cours)
 
@@ -601,6 +604,13 @@ Les quatre instances sont prouvées **sans axiome** (`Print Assumptions`).
   par le calcul de `stm`. Pour valider β par récurrence sur la conversion,
   on demande que les homsets de la base soient propositionnels
   (`prop_homs`), ce qui est le cas des catégories de setoïdes.
+- **Q[E] plutôt que PreAsm[E].** Dans Q[E], chaque objet porte son égalité
+  interne : c'est elle, et non l'égalité de Rocq, qui fait de l'exponentielle
+  (toutes les fonctions, égalité extensionnelle) une vraie exponentielle,
+  sans extensionnalité fonctionnelle ni logique classique, pour *tout*
+  cadre. PreAsm[E], où l'égalité est celle de Leibniz sur le support, ne
+  devient cartésienne fermée que sous (F1) et au prix d'arguments
+  classiques ; on la voit comme la sous-catégorie des objets diagonaux.
 - **Complétude structurelle d'ordre (n,p).** Le modèle syntaxique porte aussi
   des structures de quantification et d'égalité pour chaque sorte
   quantifiable. Pour l'égalité, E_Γ est la formule x₁ = x₀ ; sa minimalité
@@ -802,11 +812,15 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   seules règles génératrices : `gconv` est dans `Prop` et `≈` dans `Type`.
   On le fait dans `PSet` (`pset_generated`) et, plus généralement, dans
   toute CCC à homsets propositionnels (`CCCGen.ccc_generated`).
-- Triposes (`Tripos.v`, `TriposFree.v`) : aucune instance n'est encore
-  construite dans ce cadre général (le tripos d'un cadre d'évidence existe
-  sous une forme ad hoc dans `FrameModel.v`, sur `PSet` et pour les seules
-  projections syntaxiques). Le prédicat générique est faible (χ_p n'est
-  pas unique), comme chez Pitts.
+- Triposes (`Tripos.v`, `TriposFree.v`) : la seule instance construite dans
+  ce cadre général est celle de Q[E] (`QE.v`), où les flèches sont
+  extensionnelles. PreAsm[E] (exponentielles faibles, non extensionnelle)
+  n'est formalisée que par ses objets, les objets diagonaux de Q[E]
+  (`qdiag`) : sa clôture cartésienne sous (F1) et le rétract de
+  l'exponentielle faible demandent des raisonnements classiques du
+  métalangage (décider l'appartenance au support, passer de l'égalité interne
+  à l'égalité méta). Le prédicat générique est faible (χ_p n'est pas
+  unique), comme chez Pitts.
 - Cadres d'évidence : la définition est une reformulation (⇒ et ⋀ séparés,
   les parties de Φ étant des prédicats Φ → Prop) de celle de
   Cohen–Miquey–Tate, dont l'équivalence n'est pas prouvée. Le cadre de réalisabilité d'une PCA est construit
