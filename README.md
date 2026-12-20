@@ -61,13 +61,14 @@ secondes (deux et six). Les triposes (`Models/Tripos.v`, `CCCGen.v`,
 `TriposModel.v`, `Free/TriposFree.v`) compilent en une quinzaine de secondes,
 dont neuf pour `TriposModel.v` ; Q[E] (`Models/QE.v`) en deux secondes, et
 son instance du système libre (`Free/QEFree.v`) en une douzaine ; les
-pré-assemblées (`Models/PreAsm.v`, `Free/PreAsmFree.v`) en deux secondes.
+pré-assemblées (`Models/PreAsm.v`, `Free/PreAsmFree.v`) en deux secondes, et
+PreAsm[E] à morphismes partiels (`Topos/PreAsmP.v`) en deux secondes aussi.
 
 ## Organisation
 
 Le développement est découpé en couches, chacune dans son dossier et
 n'important que les couches inférieures. Les chemins logiques suivent les
-dossiers : `SF.Syntax.Terms`, `SF.Calculus.System`, `SF.Logic.Judgment`, `SF.Functional.Arrow`, `SF.Quantifiers.Order`, `SF.Arithmetic.Arith`, `SF.SetTheory.Sets`, `SF.Extensions.Conservativity`, `SF.Models.Logic`, `SF.HA.Translation`, `SF.Fan.FT`, `SF.VE.Sound`, `SF.Free.Free`, `SF.Checker.Raw`.
+dossiers : `SF.Syntax.Terms`, `SF.Calculus.System`, `SF.Logic.Judgment`, `SF.Functional.Arrow`, `SF.Quantifiers.Order`, `SF.Arithmetic.Arith`, `SF.SetTheory.Sets`, `SF.Extensions.Conservativity`, `SF.Models.Logic`, `SF.HA.Translation`, `SF.Fan.FT`, `SF.VE.Sound`, `SF.Free.Free`, `SF.Topos.PreAsmP`, `SF.Checker.Raw`.
 
 ### `theories/Syntax/` : la syntaxe
 
@@ -281,6 +282,16 @@ ce qui évite toute extensionnalité fonctionnelle.
 | `TriposFree.v` | **tout tripos est un modèle du système libre** : pour un tripos sur une CCC à homsets propositionnels, un objet par sorte de base, un morphisme par constante et un **rétract d'exponentielle** pour les sortes flèches (`arr_retract` : W(A, B) avec lam : B^⟦A⟧ → W et app : W → B^⟦A⟧, app ∘ lam = id, une exponentielle faible à la Hayashi–Martini ; le cas strict est `exp_retract`), ⟦O⟧ = Ω, ⟦a → b⟧ = W(⟦a⟧, ⟦b⟧), λ par curryfication puis lam, app par app puis évaluation (β est validé, ni η ni l'extensionnalité quand app n'est pas mono), connecteurs, ∀ₛ, ∃ₛ, =ₛ par les **morphismes caractéristiques** (prédicat générique) des opérations du tripos ; β valide (`tf_beta`) ; modèle de `Free` (`tripos_free_lmodel`), de `FreeC` pour un tripos booléen (`tripos_freec_lmodel`), correction (`tripos_free_sound`, `tripos_free_sound_closed`), cas (ω,ω) (`tripos_free_omega_lmodel`) |
 | `QEFree.v` | **le système libre dans Q[E]**, pour tout cadre (`qe_free_lmodel`, `qe_free_omega_lmodel`) ; dans un cadre cohérent, le système libre ne prouve pas ⊥ (`qe_free_consistent`) ; avec `prop_frame`, l'objet terminal pour les sortes de base et des éléments par défaut pour les constantes : **le système libre est cohérent**, pour toute signature et tout ordre (n,p) (`free_consistent`) |
 | `PreAsmFree.v` | **le système libre dans les pré-assemblées** (`pa_free_lmodel`, `pa_free_omega_lmodel`) : le modèle **intensionnel**, où A → B est l'exponentielle de `PA` et Ω = (Φ, ⊤) avec l'égalité de Leibniz, sans extensionnalité des fonctions ni des propositions imposée ; cohérence pour un cadre cohérent (`pa_free_consistent`) |
+
+### `theories/Topos/` : de PreAsm[E] au topos Set[E] (en cours)
+
+Feuille de route : PreAsm[E] des notes, foncteur de comparaison depuis les
+pré-assemblées à égalité méta (fait) ; foncteur graphe vers 𝒟 ; 𝒟_ex/reg ≃ Set[E].
+Le dossier utilise la déduction naturelle pour les évidences de `VE/ND.v`.
+
+| Fichier | Contenu |
+|---|---|
+| `PreAsmP.v` | **PreAsm[E] des notes, pour tout cadre** (`PAP`) : objets ceux de `PA` (le cas discret est celui des notes) ; morphismes = **fonctions partielles données par leur graphe** (`pmap` : relation respectueuse, fonctionnelle à ≡ près), **suivies sur le domaine**, et **internement totales** (Tot : E(x) ≤ [x ∈ dom f], appartenance de Leibniz `lmem`) ; égalité = **égalité de Kleene interne** (`pm_eq` : E(x) ≤ ∃y. f(x) ≃ y ∧ g(x) ≃ y, où f(x) ≃ y := ⋁_{(d,w) ∈ f} x =_L d ∧ w =_L y, `rval`) ; logique des valeurs : totalité (`rval_tot`), transport de l'existence (`rval_E`), **unicité interne** (`rval_uniq`), composition (`rval_comp`), couples (`rval_fork`, `leib_pair`) ; deux graphes inclus l'un dans l'autre sont égaux (`pm_eq_incl`) ; composition (Tot se compose par transports de Leibniz), lois de catégorie à ∼ près, homsets propositionnels (`pap_prop_homs`), **objet terminal et produits** avec leur propriété universelle (`PAP_Terminal`, `PAP_Cartesian`) ; **foncteur de comparaison** `PAJ : PA F → PAP` (identité sur les objets, graphe d'une fonction totale) ; aucune hypothèse sur le cadre, pas même la vacuité de ⊥ |
 
 ### `theories/Checker/` : vers un vérificateur certifié (en cours)
 
@@ -830,9 +841,10 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   Q[E] (`QE.v`, flèches extensionnelles) et les pré-assemblées à égalité
   méta des morphismes (`PreAsm.v`, flèches intensionnelles). La catégorie
   PreAsm[E] des notes (morphismes partiels internement totaux, quotient par
-  ~), et la chaîne de foncteurs PreAsm[E] → 𝒟 → Set[E], ne sont pas encore
-  formalisées. Le prédicat générique est faible (χ_p n'est pas unique),
-  comme chez Pitts.
+  ~) est formalisée (`Topos/PreAsmP.v`) avec ses produits, mais pas encore
+  ses égalisateurs, ses exponentielles faibles ni son tripos ; la suite de
+  la chaîne de foncteurs PreAsm[E] → 𝒟 → Set[E] reste à faire. Le
+  prédicat générique est faible (χ_p n'est pas unique), comme chez Pitts.
 - Cadres d'évidence : la définition est une reformulation (⇒ et ⋀ séparés,
   les parties de Φ étant des prédicats Φ → Prop) de celle de
   Cohen–Miquey–Tate, dont l'équivalence n'est pas prouvée. Le cadre de réalisabilité d'une PCA est construit
