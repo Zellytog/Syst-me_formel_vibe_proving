@@ -21,7 +21,7 @@ From SF.Logic Require Import Judgment Propositional.
 From SF.Functional Require Import Arrow Graded.
 From SF.Quantifiers Require Import Quant Order.
 From SF.Models Require Import PSet Frame Semantics Hyperdoctrine Logic Tripos CCCGen TriposModel PreAsm.
-From SF.Free Require Import Free TriposFree.
+From SF.Free Require Import Free CCCFree TriposFree.
 
 Set Default Proof Using "All".
 

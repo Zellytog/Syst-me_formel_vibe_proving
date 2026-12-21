@@ -22,6 +22,11 @@
       libre, les connecteurs sont des *constantes du calcul*, qu'il faut
       interpréter par des morphismes de C.
 
+    La partie fonctionnelle (sortes flèches, λ, app, validité de β) ne
+    dépend pas du tripos : elle est faite une fois pour toutes dans toute CCC
+    ([CCCFree.v]) ; on n'ajoute ici que la couche logique (O ↦ Ω, symboles
+    logiques par χ).
+
     β est valide ([tf_beta]), et l'interprétation des symboles logiques est
     standard par construction ([Tripos.chi_peq]) : le théorème général
     [TriposModel.tripos_lmodel] s'applique. On obtient un modèle de [Free]
@@ -39,31 +44,11 @@ From SF.Logic Require Import Judgment Propositional.
 From SF.Functional Require Import Arrow Graded.
 From SF.Quantifiers Require Import Quant Order.
 From SF.Models Require Import Semantics LLS Calculus Hyperdoctrine Logic Order Tripos CCCGen TriposModel.
-From SF.Free Require Import Free.
+From SF.Free Require Import Free CCCFree.
 
 Local Notation ι a := (Spec [] a).
 
 Set Default Proof Using "All".
-
-(** ** Rétracts d'exponentielles *)
-
-Record arr_retract {C : Category} {CT : @Terminal C} {CC : @Cartesian C} {CL : @Closed C CC} := {
-  r_obj : obj[C] -> obj[C] -> obj[C];
-  r_lam : forall A B, B ^ (1 × A ^ 1) ~> r_obj A B;
-  r_app : forall A B, r_obj A B ~> B ^ (1 × A ^ 1);
-  r_beta : forall A B, r_app A B ∘ r_lam A B ≈ id
-}.
-
-Arguments arr_retract C {CT CC CL}.
-
-(** Le cas strict : l'exponentielle elle-même. *)
-Definition exp_retract {C : Category} {CT : @Terminal C} {CC : @Cartesian C} {CL : @Closed C CC} :
-  arr_retract C := {|
-  r_obj := fun A B => B ^ (1 × A ^ 1);
-  r_lam := fun A B => id;
-  r_app := fun A B => id;
-  r_beta := fun A B => id_left id
-|}.
 
 Section TriposFree.
 Context {C : Category} {CT : @Terminal C} {CC : @Cartesian C} {CL : @Closed C CC}.
@@ -88,41 +73,26 @@ Context (Hprop : prop_homs C).
 
 (** ** Les sortes *)
 
-Fixpoint fsem (t : fty S) : obj[C] :=
-  match t with
-  | tbase b => B b
-  | tO => Om
-  | tarr a b => r_obj Rt (fsem a) (fsem b)
-  end.
+Definition fsem (t : fty S) : obj[C] := CCCFree.fsem S B Om Rt t.
 
-Definition So (s : srt) : obj[C] := fsem (proj1_sig s).
+Definition So (s : srt) : obj[C] := fSo S n p B Om Rt s.
 
 Local Notation ictx := (ictx C So).
 Local Notation ispec := (ispec C So).
 
 Context (Ik : forall σ, K σ -> ictx (dom σ) ~> So (cod σ)).
 
-(** ** Les symboles *)
-
-Definition lamI {a b c : srt} (w : farr S n p a b c) : ictx [Spec [ι a] b] ~> So c :=
-  match w in farr _ _ _ a0 b0 c0 return ictx [Spec [ι a0] b0] ~> So c0 with
-  | farr_i _ _ _ a0 b0 h => r_lam Rt _ _ ∘ exr
-  end.
-
-Definition appI {a b c : srt} (w : farr S n p a b c) : ictx [ι c; ι a] ~> So b :=
-  match w in farr _ _ _ a0 b0 c0 return ictx [ι c0; ι a0] ~> So b0 with
-  | farr_i _ _ _ a0 b0 h => eval ∘ ((r_app Rt _ _ ∘ (d1 ∘ exr)) △ exl)
-  end.
+(** ** Les symboles logiques *)
 
 (** Les deux arguments d'un connecteur binaire, et le corps d'un quantificateur. *)
 Definition arg1 : ictx [ι sO; ι sO] ~> Om := d1 ∘ exr.
 Definition arg2 : ictx [ι sO; ι sO] ~> Om := d1 ∘ exr ∘ exl.
 Definition qbody (s : srt) : ictx [Spec [ι s] sO] × ispec (ι s) ~> Om := eval ∘ ((exr ∘ exl) △ (one △ exr)).
 
-Definition tf_Iy (σ : spec srt) (c : fsym σ) : ictx (dom σ) ~> So (cod σ) :=
+Definition tf_Io (σ : spec srt) (c : fsym σ) : ictx (dom σ) ~> So (cod σ) :=
   match c in @Free.fsym _ _ _ _ _ σ0 return ictx (dom σ0) ~> So (cod σ0) with
-  | f_lam _ _ _ _ _ a b c w => lamI w
-  | f_app _ _ _ _ _ a b c w => appI w
+  | f_lam _ _ _ _ _ a b c w => lamI S n p B Om Rt w
+  | f_app _ _ _ _ _ a b c w => appI S n p B Om Rt w
   | f_imp _ _ _ _ _ => tp_chi Tr (pimp (reidx arg1 sig) (reidx arg2 sig))
   | f_and _ _ _ _ _ => tp_chi Tr (pand (reidx arg1 sig) (reidx arg2 sig))
   | f_or _ _ _ _ _ => tp_chi Tr (por (reidx arg1 sig) (reidx arg2 sig))
@@ -134,41 +104,19 @@ Definition tf_Iy (σ : spec srt) (c : fsym σ) : ictx (dom σ) ~> So (cod σ) :=
   | f_const _ _ _ _ _ σ0 k => Ik σ0 k
   end.
 
+(** L'interprétation complète : λ et app par [CCCFree], le reste par [tf_Io]. *)
+Definition tf_Iy : forall σ, fsym σ -> ictx (dom σ) ~> So (cod σ) := fIy S n p hO K B Om Rt tf_Io.
+
 Local Notation stm := (stm C So tf_Iy).
 Local Notation penv := (penv C So).
 
-(** ** β est valide *)
+(** ** β est valide (partie fonctionnelle) *)
 
-Lemma beta_core {X A0 B0 W : obj[C]} (rl : B0 ^ (1 × A0 ^ 1) ~> W) (ra : W ~> B0 ^ (1 × A0 ^ 1))
-  (Hr : ra ∘ rl ≈ id) (Fv : X ~> B0 ^ (1 × A0 ^ 1)) (U : X ~> A0 ^ 1) (LF : X ~> W ^ 1) :
-  d1 ∘ LF ≈ rl ∘ Fv -> (eval ∘ ((ra ∘ (d1 ∘ exr)) △ exl)) ∘ ((one △ U) △ LF) ≈ eval ∘ (Fv △ (one △ U)).
-Proof.
-  intros E. rewrite <- comp_assoc. apply compose_respects; [reflexivity|].
-  apply prod_ext; cnorm; [|reflexivity].
-  rewrite E, comp_assoc, Hr. apply id_left.
-Qed.
-
-Lemma tf_beta (k : beta_idx (Sym := fsym)) :
-  stm (r_lhs (beta_rules k)) (penv (r_ctx (beta_rules k)))
-  ≈ stm (r_rhs (beta_rules k)) (penv (r_ctx (beta_rules k))).
-Proof.
-  destruct k as [a [b [c w]]]. destruct w as [a b h].
-  set (ρ := penv (beta_ctx a b)).
-  set (body := eta (Sym := fsym) (Spec [ι a] b) (Γ := beta_ctx a b) vz).
-  apply (beta_core (r_lam Rt (So a) (So b)) (r_app Rt (So a) (So b)) (r_beta Rt (So a) (So b))).
-  etransitivity;
-    [exact (d1_lam0 C So tf_Iy (Γ := beta_ctx a b)
-              (@Lam _ fsym (free_functional S n p hO K) a b _ (farr_i S n p a b h) _ body) ρ)|].
-  etransitivity;
-    [exact (symmetry (comp_assoc (r_lam Rt (So a) (So b)) exr (one (x := ictx (beta_ctx a b)) △ stms C So tf_Iy body ρ)))|].
-  apply compose_respects; [reflexivity|].
-  etransitivity; [exact (exr_fork (one (x := ictx (beta_ctx a b))) (stms C So tf_Iy body ρ))|].
-  exact (stms_eta C So tf_Iy (Γ := beta_ctx a b) (σ := Spec [ι a] b) vz ρ).
-Qed.
+Definition tf_beta := f_beta S n p hO K B Om Rt tf_Io.
 
 Definition tf_Hc Γ s (t u : Terms.tm fsym Γ s) :
   conv (free_calc S n p hO K) t u -> stm t (penv Γ) ≈ stm u (penv Γ) :=
-  ccc_generated C So tf_Iy beta_rules tf_beta Hprop Γ s t u.
+  f_Hc S n p hO K B Om Rt tf_Io Hprop Γ s t u.
 
 (** ** L'interprétation des symboles logiques est standard *)
 
