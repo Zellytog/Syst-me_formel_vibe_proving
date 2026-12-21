@@ -137,3 +137,4 @@ theories/Free/TriposFree.v
 theories/Free/QEFree.v
 theories/Free/PreAsmFree.v
 theories/Topos/PreAsmP.v
+theories/Topos/PreAsmT.v
