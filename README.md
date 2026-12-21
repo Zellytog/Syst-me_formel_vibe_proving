@@ -63,7 +63,8 @@ dont neuf pour `TriposModel.v` ; Q[E] (`Models/QE.v`) en deux secondes, et
 son instance du système libre (`Free/QEFree.v`) en une douzaine ; les
 pré-assemblées (`Models/PreAsm.v`, `Free/PreAsmFree.v`) en deux secondes, et
 PreAsm[E] à morphismes partiels (`Topos/PreAsmP.v`) en trois secondes, et
-PreAsm[E,T] (`Topos/PreAsmT.v`) en un peu plus d'une seconde.
+PreAsm[E,T] (`Topos/PreAsmT.v`) et PreAsmTot[E] (`Topos/PreAsmQ.v`) en un
+peu plus d'une seconde chacun.
 
 ## Organisation
 
@@ -289,13 +290,15 @@ ce qui évite toute extensionnalité fonctionnelle.
 Feuille de route : PreAsm[E] des notes, ses limites finies, son
 exponentielle faible, son tripos et le foncteur de comparaison depuis les
 pré-assemblées à égalité méta (fait) ; PreAsm[E,T] (la catégorie 𝒟 des
-notes) et le foncteur graphe (fait) ; PreAsm[E,T]_ex/reg ≃ Set[E].
+notes) et le foncteur graphe (fait) ; PreAsmTot[E] et son foncteur vers
+Q[E] (fait) ; PreAsm[E,T]_ex/reg ≃ Set[E].
 Le dossier utilise la déduction naturelle pour les évidences de `VE/ND.v`.
 
 | Fichier | Contenu |
 |---|---|
 | `PreAsmP.v` | **PreAsm[E] des notes, pour tout cadre** (`PAP`) : objets ceux de `PA` (le cas discret est celui des notes) ; morphismes = **fonctions partielles données par leur graphe** (`pmap` : relation respectueuse, fonctionnelle à ≡ près), **suivies sur le domaine**, et **internement totales** (Tot : E(x) ≤ [x ∈ dom f], appartenance de Leibniz `lmem`) ; égalité = **égalité de Kleene interne** (`pm_eq` : E(x) ≤ ∃y. f(x) ≃ y ∧ g(x) ≃ y, où f(x) ≃ y := ⋁_{(d,w) ∈ f} x =_L d ∧ w =_L y, `rval`) ; logique des valeurs : totalité (`rval_tot`), transport de l'existence (`rval_E`), **unicité interne** (`rval_uniq`), composition (`rval_comp`), couples (`rval_fork`, `leib_pair`) ; deux graphes inclus l'un dans l'autre sont égaux (`pm_eq_incl`) ; composition (Tot se compose par transports de Leibniz), lois de catégorie à ∼ près, homsets propositionnels (`pap_prop_homs`), **objet terminal et produits** avec leur propriété universelle (`PAP_Terminal`, `PAP_Cartesian`) ; **égalisateurs** par restriction, (X, E(x) ∧ ∃y. f(x) ≃ y ∧ g(x) ≃ y) (`pequ`, `pequ_eq`, factorisation `pequ_lift`, `pequ_lift_fac`, unicité `pequ_mono`) ; **exponentielle faible** (`paexpw`) : les fonctions **partielles** Y ⇀ Z (graphes, `pgraph`) avec E(φ) := ∀y. E(y) ⊃ ⋁_{z ∣ φ(y,z)} E(z), évaluation `peval`, curryfication `pcurryw` (la section h(x, ·)), β (`pcurryw_beta`), sans unicité ; **le tripos** (`pap_tripos`) : réindexation f*(q)(x) := ∃y. f(x) ≃ y ∧ q(y) le long des flèches partielles (`preidxP`, hyperdoctrine `pap_hd`), ∀, ∃, égalité de Leibniz et prédicat générique (Φ, ⊤) transférés de `PA` (`pj_reidx`, `reidxP_pj`), Beck–Chevalley prouvé directement (`rval_first`) ; **foncteur de comparaison** `PAJ : PA F → PAP` (identité sur les objets, graphe d'une fonction totale) ; aucune hypothèse sur le cadre, pas même la vacuité de ⊥ |
 | `PreAsmT.v` | **PreAsm[E,T]**, la catégorie 𝒟 des notes lue directement (`PAT`) : mêmes objets ; morphismes = **relations internes** R : X × Y → Φ (respectueuses) **fonctionnelles et totales dans le tripos**, uniformément (`frel` : stricte R(x,y) ≤ E(x) ∧ E'(y), univoque R(x,y) ∧ R(x,y') ≤ y =_L y', totale E(x) ≤ ∃y. R(x,y)) ; égalité = entraînement mutuel, une inclusion suffisant (`fr_le_eq`) ; composition par ∃, identité E(x) ∧ x =_L y ; homsets propositionnels (`pat_prop_homs`) ; **foncteur graphe** `PGr : PAP → PAT` (identité sur les objets, f ↦ E(x) ∧ f(x) ≃ y), **fidèle** (`PGr_faithful`), et plein exactement sous le **choix unique** de PreAsm[E] (`unique_choice`, `PGr_full_iff`) |
+| `PreAsmQ.v` | **PreAsmTot[E]**, la version totale de PreAsm[E] (`PATot`) : objets de `PA`, fonctions **totales** suivies, égalité de Kleene interne f ∼ g ssi E(x) ≤ f x =_L g x (`tot_eq`) ; c'est `PA F` quotientée par ∼ (`PATotJ : PA F → PATot`) ; plongement **fidèle** dans PreAsm[E] (`TotP : PATot → PAP`, `TotP_faithful`) ; **foncteur vers Q[E]** (`TotQ`) : (X, E) ↦ l'objet diagonal x ≈ y := E(x) ∧ x =_L y (`qdiagS`, version setoïde de `QE.qdiag`), f ↦ f, **fidèle** (`TotQ_faithful`) ; pas plein en général (une flèche de Q[E] entre objets diagonaux n'a pas à respecter ≡) |
 
 ### `theories/Checker/` : vers un vérificateur certifié (en cours)
 
@@ -849,7 +852,8 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   exponentielle faible et son tripos ; le modèle du système libre n'y est
   pas instancié (`TriposFree.v` demande une base cartésienne fermée, pour
   les lieurs). PreAsm[E,T] (`Topos/PreAsmT.v`) et le foncteur graphe sont
-  formalisés ; ni le choix unique sous (F1)+(F2), ni les limites finies de
+  formalisés, ainsi que PreAsmTot[E] et son foncteur fidèle vers Q[E]
+  (`Topos/PreAsmQ.v`) ; ni le choix unique sous (F1)+(F2), ni les limites finies de
   PreAsm[E,T], ni l'équivalence PreAsm[E,T]_ex/reg ≃ Set[E] ne le sont. Le
   prédicat générique est faible (χ_p n'est pas unique), comme chez Pitts.
 - Cadres d'évidence : la définition est une reformulation (⇒ et ⋀ séparés,
