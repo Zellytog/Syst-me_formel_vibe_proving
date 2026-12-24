@@ -138,6 +138,12 @@ Arguments d_concl {Srt Sym P} r : rename.
 Arguments prem {Srt Sym P Θ} hyps goal.
 Arguments premx {Srt Sym P Θ} Λ hyps goal.
 
+(** La règle d'un théorème Θ | H ⊢ G : les variables de Θ deviennent des
+    métavariables, chaque hypothèse une prémisse sans extension. *)
+Definition thm_rule {Srt} {Sym : spec Srt -> Type} {P : Srt} (Θ : ctx Srt)
+  (H : list (form Sym P Θ)) (G : form Sym P Θ) : drule Sym P :=
+  {| d_ctx := Θ; d_prems := map (fun h => prem [] h) H; d_concl := G |}.
+
 (** ** Dérivabilité *)
 
 Section Deriv.

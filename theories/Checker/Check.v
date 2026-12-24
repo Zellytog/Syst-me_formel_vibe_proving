@@ -76,6 +76,13 @@ Arguments prule {RSym Cert RName} i v ps.
 Arguments pnil {RSym Cert RName}.
 Arguments pcons {RSym Cert RName} π ps.
 
+(** La règle brute d'un théorème Θ | H ⊢ G (voir [thm_rule]). *)
+Definition thm_rrule {Srt RSym} (Θ : list (spec Srt)) (H : list (rtm RSym)) (G : rtm RSym) :
+  rrule Srt RSym :=
+  {| rr_ctx := Θ;
+     rr_prems := map (fun h => {| rp_ext := []; rp_hyps := []; rp_goal := h |}) H;
+     rr_concl := G |}.
+
 Scheme rproof_ind' := Induction for rproof Sort Prop
   with rproofs_ind' := Induction for rproofs Sort Prop.
 Combined Scheme rproof_rproofs_ind from rproof_ind', rproofs_ind'.
@@ -199,6 +206,31 @@ Definition elab_rule (r : rrule Srt RSym) : option (drule Sym P) :=
   | Some ps, Some c => Some {| d_ctx := rr_ctx r; d_prems := ps; d_concl := c |}
   | _, _ => None
   end.
+
+Lemma elab_prems_thm Θ Hr H :
+  elab_forms Θ Hr = Some H ->
+  elab_prems Θ (map (fun h => {| rp_ext := []; rp_hyps := []; rp_goal := h |}) Hr)
+  = Some (map (fun h => prem [] h) H).
+Proof.
+  revert H; induction Hr as [|t Hr IH]; intros H E.
+  - cbn [elab_forms] in E. injection E as <-; reflexivity.
+  - change (elab_forms Θ (t :: Hr)) with
+      (match elab_form Θ t, elab_forms Θ Hr with
+       | Some φ, Some L => Some (φ :: L) | _, _ => None end) in E.
+    destruct (elab_form Θ t) as [g|] eqn:Eg; [|discriminate].
+    destruct (elab_forms Θ Hr) as [L|] eqn:EL; [|discriminate].
+    injection E as <-. cbn [map elab_prems].
+    unfold elab_prem; cbn [rp_ext rp_hyps rp_goal app elab_forms].
+    rewrite Eg, (IH L eq_refl). reflexivity.
+Qed.
+
+Lemma elab_rule_thm Θ Hr Gr H G :
+  elab_forms Θ Hr = Some H -> elab_form Θ Gr = Some G ->
+  elab_rule (thm_rrule Θ Hr Gr) = Some (thm_rule Θ H G).
+Proof.
+  intros EH EG. unfold elab_rule, thm_rrule; cbn [rr_ctx rr_prems rr_concl].
+  rewrite (elab_prems_thm Θ Hr H EH), EG. reflexivity.
+Qed.
 
 (** La famille intrinsèque engendrée par la théorie brute : les
     élaborations de ses règles. *)

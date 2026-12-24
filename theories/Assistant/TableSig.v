@@ -487,11 +487,22 @@ Definition crule_of (ct : ctable) (x : rname) : option (rcrule srt RSym) :=
   | None => None
   end.
 
+(** Noms gabarits de règles : un nom et des gabarits de sortes, instanciés
+    par les paramètres de sorte d'une règle dérivée. *)
+Definition tname : Type := (string * list sexp)%type.
+
+Definition inst_tname (ps : list bty) (x : tname) : option rname :=
+  option_map (pair (fst x)) (sinsts ps (snd x)).
+
 (** Instanciation d'un certificat gabarit. *)
-Fixpoint inst_cert (ps : list bty) (c : ccert tsym rname) : option (ccert RSym rname) :=
+Fixpoint inst_cert (ps : list bty) (c : ccert tsym tname) : option (ccert RSym rname) :=
   match c with
   | cc_refl => Some cc_refl
-  | cc_rule nm v dir => option_map (fun v' => cc_rule nm v' dir) (inst_rargs ps v)
+  | cc_rule nm v dir =>
+      match inst_tname ps nm, inst_rargs ps v with
+      | Some nm', Some v' => Some (cc_rule nm' v' dir)
+      | _, _ => None
+      end
   | cc_sym c' => option_map cc_sym (inst_cert ps c')
   | cc_trans m c1 c2 =>
       match inst_rtm ps m, inst_cert ps c1, inst_cert ps c2 with
@@ -500,7 +511,7 @@ Fixpoint inst_cert (ps : list bty) (c : ccert tsym rname) : option (ccert RSym r
       end
   | cc_cong cs => option_map cc_cong (inst_certs ps cs)
   end
-with inst_certs (ps : list bty) (cs : ccerts tsym rname) : option (ccerts RSym rname) :=
+with inst_certs (ps : list bty) (cs : ccerts tsym tname) : option (ccerts RSym rname) :=
   match cs with
   | cc_nil => Some cc_nil
   | cc_cons c cs' =>

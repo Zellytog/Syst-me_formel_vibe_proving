@@ -75,6 +75,21 @@ Definition admissible (C : system Sym) {I} (R : I -> drule Sym P) (r : drule Sym
 Lemma admissible_rule (C : system Sym) {I} (R : I -> drule Sym P) i : admissible C R (R i).
 Proof. intros Γ Ξ v Hp; apply d_rule, Hp. Qed.
 
+(** La règle d'un théorème prouvé est admissible : on substitue, puis on
+    coupe les hypothèses instanciées avec les prémisses. *)
+Lemma thm_rule_admissible (C : system Sym) {I} (R : I -> drule Sym P) Θ
+  (H : list (form Sym P Θ)) (G : form Sym P Θ) :
+  deriv C P R Θ H G -> admissible C R (thm_rule Θ H G).
+Proof.
+  intros D Γ Ξ v Hp. cbn [d_concl d_ctx thm_rule] in *.
+  eapply deriv_cut_gen; [apply (deriv_subst C P R D Γ v)|].
+  intros χ Hχ. unfold vsubst_list in Hχ. apply in_map_iff in Hχ as [h [<- Hh]].
+  specialize (Hp (prem [] h) (in_map _ _ _ Hh)).
+  unfold inst_hyps, inst_goal in Hp; cbn [p_ext p_hyps p_goal prem] in Hp.
+  rewrite vup_nil in Hp. unfold vsubst_list in Hp; cbn [map app] in Hp.
+  rewrite wk_list_nil in Hp. exact Hp.
+Qed.
+
 (** Si (C', R') ne dérive que des conversions et des règles admissibles dans
     (C, R), toute dérivation de (C', R') se recolle dans (C, R). *)
 Theorem deriv_admissible (C C' : system Sym) {I J} (R : I -> drule Sym P) (R' : J -> drule Sym P) :
