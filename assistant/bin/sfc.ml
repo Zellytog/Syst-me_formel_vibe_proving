@@ -1,0 +1,1 @@
+let () = Sffront.Main.run ()

@@ -1,0 +1,5 @@
+; Le front-end de l'assistant (phase 5) : analyse des fichiers .sig,
+; .theory et .formal, élaboration vers les tables du noyau extrait.
+(library
+ (name sffront)
+ (libraries sfkernel))

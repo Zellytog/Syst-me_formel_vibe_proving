@@ -549,11 +549,15 @@ val prop_rules : rtable
 
 val quant_rules : rtable
 
+val em_rule : rtemplate
+
 val beta_conv : ctemplate
 
 val conv_prelude : ctable
 
 val intuitionistic_prelude : rtable
+
+val classical_prelude : rtable
 
 type dtemplate = { dt_name : string; dt_arity : int; dt_guards : guard list;
                    dt_ctx : sspec list; dt_hyps : tsym rtm list;
@@ -609,6 +613,13 @@ val kcheck :
   bound -> bound -> table -> ctable -> rtable -> dtable -> string srt ctx ->
   tsym rtm list -> tsym rtm -> (tsym, (tsym, tname) ccert, tname) rproof ->
   bool
+
+val kform_ok :
+  bound -> bound -> table -> sspec list -> tsym rtm list -> tsym rtm -> bool
+
+val krule_ok : bound -> bound -> table -> rtable -> string -> bool
+
+val kconv_ok : bound -> bound -> table -> ctable -> string -> bool
 
 val n : sexp
 

@@ -1,0 +1,4 @@
+(executable
+ (name sfc)
+ (public_name sfc)
+ (libraries sffront))

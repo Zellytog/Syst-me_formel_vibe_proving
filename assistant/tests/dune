@@ -1,0 +1,4 @@
+(test
+ (name test_front)
+ (libraries sffront sfkernel unix)
+ (deps (glob_files_rec %{project_root}/corpus/**)))

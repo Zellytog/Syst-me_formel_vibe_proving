@@ -71,7 +71,9 @@ sept secondes environ, dont trois pour les exemples vérifiés par
 `vm_compute` ; `Extract.v` y écrit le noyau extrait
 (`assistant/extracted/kernel.ml`). Les mesures de la phase 4
 (`assistant/bench/run.sh`) prennent environ deux minutes, dont l'essentiel
-pour `vm_compute` sur les plus grandes instances.
+pour `vm_compute` sur les plus grandes instances. Le front-end
+(`assistant/`, `dune build`) compile en quelques secondes et vérifie le
+corpus en quelques millisecondes.
 
 ## Organisation
 
@@ -362,7 +364,12 @@ PA à l'ordre (2,1)) est dans `assistant/corpus/`. Le compilateur n'émettra
 que des **données** (des tables) ; tout ce qui demande une preuve est ici,
 une fois pour toutes. Le vérificateur est extrait en OCaml
 (`assistant/extracted/`, bibliothèque dune `sfkernel`) ; les mesures sont
-dans `assistant/bench/` (`run.sh`).
+dans `assistant/bench/` (`run.sh`). Le **front-end** `sfc`
+(`assistant/front/`, phase 5) analyse les trois sortes de fichiers, résout
+les noms, infère les sortes, désucre vers les tables du noyau, contrôle
+l'ordre de la théorie et affiche l'ordre minimal de chaque énoncé ; chaque
+énoncé élaboré est aussi soumis au noyau extrait (`kform_ok`, `krule_ok`,
+`kconv_ok`). Voir `assistant/README.md`.
 
 | Fichier | Contenu |
 |---|---|
@@ -370,7 +377,7 @@ dans `assistant/bench/` (`run.sh`).
 | `Kernel.v` | **le noyau** : une théorie est donnée par trois tables (constantes, conversions, règles) ; son système de calcul est engendré par les conversions (`KC`), ses certificats sont ceux de `Checker/Conv.v` (`kcert_check`, `kcert_sound`) ; les **définitions δ** (d'une `theory` comme d'un `formal`) ne sont que des entrées de ces tables ; instanciation des jugements, preuves et certificats gabarits par des sortes (`inst_proof`, noms de règles gabarits `tname`) ; **règles dérivées** (`dtemplate` : un théorème Θ ∣ H ⊢ G, éventuellement paramétré par des sortes, avec sa preuve), de deux sortes (`dentry`) : `dlazy`, disponible à une instance de sortes seulement si sa preuve instanciée est acceptée avec les règles plus anciennes, revérifiée à chaque usage (`derived_inst`) ; `dchecked`, sans paramètre de sorte, **vérifiée une fois pour toutes** : la table porte une preuve de validité (`valid`, calculable par `valid_b`) et le noyau l'utilise sans revérifier (`checked_inst`) ; une règle dérivée acceptée est admissible et s'élimine (`fam_step`, `fam_base`) ; vérificateur `kcheck`, énoncé des théorèmes `kprovable` (« le jugement s'élabore et il est dérivable dans la théorie de base »), correction `kcheck_sound` (pour une table valide) |
 | `Examples.v` | HA à l'ordre (2,1) écrit à la main comme le compilateur le produira : table `Arith` (zéro, successeur, `rec{s}` aux sortes de données), définitions de la théorie (`add`, `mul`, `le` et leurs δ), règles HA (prélude, axiomes, récurrence) ; conversions β, `rec_zero`, `rec_succ` ; théorèmes vérifiés par `vm_compute` (∀n. n = n directement et par récurrence, succ(0) = 0 ⇒ ⊥, et par conversion : un β-redex, un pas de rec, une chaîne de deux pas sous succ, le(0, 0)) ; le fichier `arith_base.formal` : une abréviation `double`, ∀n. add(0, n) = n par récurrence (δ et rec dans les certificats), les règles dérivées `zero_add`, `succ_cong` et `eq_sym{s}` (utilisée aux sortes N et N → N) ; rejets (preuve fausse, ∀ sur N → O, de bord à l'ordre (2,1), certificat faux, `eq_sym` à N → O, règle dérivée à preuve fausse, règle qui utilise une règle plus récente) ; `zero_add` et `succ_cong` sont vérifiées une fois (`ab_valid`), `eq_sym{s}` à chaque usage |
 | `Bench.v` | familles de preuves pour les mesures (phase 4) : n conjonctions de ⊤ ; add(0, succⁿ(0)) = succⁿ(0) par un certificat de n + 2 pas ; une chaîne de k règles dérivées dont chacune applique deux fois la précédente (coût 2ᵏ si elles sont revérifiées à chaque usage, linéaire si elles sont vérifiées une fois : `chain_16`) |
-| `Extract.v` | **extraction** en OCaml du vérificateur (`kcheck`, `rules_of`, `valid_b`…), du corpus et des familles de `Bench.v`, vers `assistant/extracted/kernel.ml` (chaînes natives d'OCaml, entiers et booléens d'OCaml ; les preuves disparaissent) |
+| `Extract.v` | **extraction** en OCaml du vérificateur (`kcheck`, `rules_of`, `valid_b`…), des contrôles pour le front-end (`kform_ok`, `krule_ok`, `kconv_ok`, définis dans `Kernel.v`), des préludes, du corpus et des familles de `Bench.v`, vers `assistant/extracted/kernel.ml` (chaînes natives d'OCaml, entiers et booléens d'OCaml ; les preuves disparaissent) |
 
 ## Choix de conception
 
@@ -971,8 +978,9 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   dans le tripos d'un cadre quelconque (avec N ↦ nat et un ordre uniforme,
   il faudrait une évidence qui itère le pas). On le valide en passant par
   la relativisation à D_N (`HA/Model.v`).
-- Assistant (`Assistant/`) : pas encore de front-end (phases 5 à 8 de la
-  feuille de route). Une règle dérivée paramétrée par des sortes est
+- Assistant (`Assistant/`) : le front-end élabore les énoncés mais pas
+  encore les preuves (phases 6 à 8 de la feuille de route : preuves,
+  génération Rocq, tests). Une règle dérivée paramétrée par des sortes est
   revérifiée à chaque utilisation : le coût est exponentiel en la
   profondeur des chaînes de telles règles (les règles sans paramètre de
   sorte sont vérifiées une fois). Les preuves portent les instances

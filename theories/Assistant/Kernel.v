@@ -303,4 +303,40 @@ Proof.
   rewrite E1, E2. exact (fam_base ds _ _ _ Hv D).
 Qed.
 
+(** ** Contrôles pour le front-end
+
+    Des tests booléens, sans énoncé de correction : le front-end s'en sert
+    pour confronter son élaboration à celle du noyau (un énoncé, une règle
+    sans paramètre de sorte, une conversion sans paramètre de sorte). *)
+
+Definition kform_ok (G : list sspec) (Hs : list (rtm tsym)) (φ : rtm tsym) : bool :=
+  match inst_specs n p [] G, inst_rtms n p hO tbl [] Hs, inst_rtm n p hO tbl [] φ with
+  | Some Γ, Some Hr, Some φr =>
+      match elab_forms Γ Hr, elab_form Γ φr with
+      | Some _, Some _ => true
+      | _, _ => false
+      end
+  | _, _, _ => false
+  end.
+
+Definition krule_ok (nm : string) : bool :=
+  match rule_of n p hO tbl rt (nm, []) with
+  | Some r =>
+      match elab_rule Sym (sdec n p) RSym (rspec n p hO tbl) (rsym_of n p hO tbl) PO r with
+      | Some _ => true
+      | None => false
+      end
+  | None => false
+  end.
+
+Definition kconv_ok (nm : string) : bool :=
+  match crule_of n p hO tbl ct (nm, []) with
+  | Some r =>
+      match elab_crule Sym (sdec n p) RSym (rspec n p hO tbl) (rsym_of n p hO tbl) r with
+      | Some _ => true
+      | None => false
+      end
+  | None => false
+  end.
+
 End Kernel.

@@ -1795,6 +1795,11 @@ let quant_rules =
                                                                     Rnil)))) :: []))
       (tapp1 0 (Rvar ((Stdlib.Int.succ (Stdlib.Int.succ 0)), Rnil)))) :: [])))))
 
+(** val em_rule : rtemplate **)
+
+let em_rule =
+  rule0 "em" (oO :: []) [] (tor (Rvar (0, Rnil)) (timp (Rvar (0, Rnil)) tbot))
+
 (** val beta_conv : ctemplate **)
 
 let beta_conv =
@@ -1816,6 +1821,11 @@ let conv_prelude =
 
 let intuitionistic_prelude =
   app prop_rules quant_rules
+
+(** val classical_prelude : rtable **)
+
+let classical_prelude =
+  app intuitionistic_prelude (em_rule :: [])
 
 type dtemplate = { dt_name : string; dt_arity : int; dt_guards : guard list;
                    dt_ctx : sspec list; dt_hyps : tsym rtm list;
@@ -1994,6 +2004,49 @@ let kcheck n0 p tbl ct rt ds _UU0393_ _UU039e_ _UU03c6_ _UU03c0_ =
           check_with n0 p tbl ct (rules_of n0 p tbl ct rt ds) _UU0393_
             _UU039e_r _UU03c6_r _UU03c0_r
         | None -> false)
+     | None -> false)
+  | None -> false
+
+(** val kform_ok :
+    bound -> bound -> table -> sspec list -> tsym rtm list -> tsym rtm -> bool **)
+
+let kform_ok n0 p tbl g hs _UU03c6_ =
+  match inst_specs n0 p [] g with
+  | Some _UU0393_ ->
+    (match inst_rtms n0 p tbl [] hs with
+     | Some hr ->
+       (match inst_rtm n0 p tbl [] _UU03c6_ with
+        | Some _UU03c6_r ->
+          (match elab_forms (sdec n0 p) (rspec n0 p tbl) (rsym_of n0 p tbl)
+                   (sO n0 p) _UU0393_ hr with
+           | Some _ ->
+             (match elab_form (sdec n0 p) (rspec n0 p tbl) (rsym_of n0 p tbl)
+                      (sO n0 p) _UU0393_ _UU03c6_r with
+              | Some _ -> true
+              | None -> false)
+           | None -> false)
+        | None -> false)
+     | None -> false)
+  | None -> false
+
+(** val krule_ok : bound -> bound -> table -> rtable -> string -> bool **)
+
+let krule_ok n0 p tbl rt nm =
+  match rule_of n0 p tbl rt (nm, []) with
+  | Some r0 ->
+    (match elab_rule (sdec n0 p) (rspec n0 p tbl) (rsym_of n0 p tbl)
+             (sO n0 p) r0 with
+     | Some _ -> true
+     | None -> false)
+  | None -> false
+
+(** val kconv_ok : bound -> bound -> table -> ctable -> string -> bool **)
+
+let kconv_ok n0 p tbl ct nm =
+  match crule_of n0 p tbl ct (nm, []) with
+  | Some r0 ->
+    (match elab_crule (sdec n0 p) (rspec n0 p tbl) (rsym_of n0 p tbl) r0 with
+     | Some _ -> true
      | None -> false)
   | None -> false
 

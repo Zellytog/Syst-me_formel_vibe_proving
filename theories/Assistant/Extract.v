@@ -43,5 +43,6 @@ Definition corpus : list (string * bool * (unit -> bool)) := [
 Extraction Language OCaml.
 Set Extraction Output Directory "assistant/extracted".
 
-Extraction "kernel.ml" kcheck rules_of derived_inst valid_b dlazy dchecked corpus
+Extraction "kernel.ml" kcheck rules_of derived_inst valid_b dlazy dchecked
+  kform_ok krule_ok kconv_ok intuitionistic_prelude classical_prelude conv_prelude corpus
   check_conj check_addn check_chain check_chain_checked chain_valid_b.

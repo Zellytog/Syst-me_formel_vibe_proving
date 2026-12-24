@@ -1,0 +1,382 @@
+(* Un projet : un ensemble de fichiers .sig, .theory, .formal. Chargement,
+   graphe des dépendances entre fichiers (extends, on, uses) et dans un
+   fichier (définitions et théorèmes, dans n'importe quel ordre : D9),
+   élaboration dans l'ordre, et confrontation avec le noyau extrait. *)
+
+open Ast
+open Elab
+module K = Sfkernel.Kernel
+
+type sig_info = {
+  si_name : string;
+  si_path : string;
+  si_anc : string list;               (* les signatures incluses, elle comprise *)
+  si_sorts : string list;             (* toutes, héritées comprises *)
+  si_syms : symdecl list;
+  si_convs : K.ctemplate list;
+  si_env : env;
+  si_own : int * int * int;           (* sortes, symboles, conversions propres *)
+}
+
+type item =
+  | IDef of string * def_out
+  | IRule of string * bool * K.rtemplate * (int * int)    (* axiome ? *)
+
+type theory_info = {
+  ti_name : string;
+  ti_path : string;
+  ti_sig : sig_info;
+  ti_anc : string list;               (* théories incluses, elle comprise *)
+  ti_order : order;
+  ti_classical : bool;
+  ti_defs : symdecl list;             (* définitions de la théorie, héritées comprises *)
+  ti_deltas : K.ctemplate list;
+  ti_rules : K.rtemplate list;        (* axiomes et règles, sans le prélude *)
+  ti_env : env;
+  ti_items : item list;               (* propres, dans l'ordre d'élaboration *)
+}
+
+type formal_info = {
+  fi_name : string;
+  fi_path : string;
+  fi_theory : theory_info;
+  fi_defs : symdecl list;             (* définitions des formal utilisés et propres *)
+  fi_deltas : K.ctemplate list;
+  fi_thms : thm list;                 (* théorèmes des formal utilisés et propres *)
+  fi_own_defs : (string * def_out) list;
+  fi_own_thms : thm list;
+  fi_env : env;
+}
+
+type info = ISig of sig_info | ITheory of theory_info | IFormal of formal_info
+
+type project = {
+  files : file list;
+  infos : (string, info) Hashtbl.t;
+  order_ : string list;               (* ordre d'élaboration des fichiers *)
+}
+
+(* ---------- Tables complètes pour le noyau ---------- *)
+
+let prelude classical = if classical then K.classical_prelude else K.intuitionistic_prelude
+
+let theory_tables (ti : theory_info) =
+  let tbl = List.map (fun d -> d.sdecl) (ti.ti_sig.si_syms @ ti.ti_defs) in
+  let ct = K.conv_prelude @ ti.ti_sig.si_convs @ ti.ti_deltas in
+  let rt = prelude ti.ti_classical @ ti.ti_rules in
+  (tbl, ct, rt)
+
+let formal_tables (fi : formal_info) =
+  let (tbl, ct, rt) = theory_tables fi.fi_theory in
+  (tbl @ List.map (fun d -> d.sdecl) fi.fi_defs, ct @ fi.fi_deltas, rt)
+
+(* ---------- Tri topologique ---------- *)
+
+(* nodes : (clé, loc, dépendances) ; rend les clés dans un ordre compatible. *)
+let topo (what : string) (nodes : (string * Loc.t * string list) list) : string list =
+  let tbl = Hashtbl.create 16 in
+  List.iter (fun (k, l, d) -> Hashtbl.replace tbl k (l, d)) nodes;
+  let state = Hashtbl.create 16 in
+  let out = ref [] in
+  let rec visit path k =
+    match Hashtbl.find_opt state k with
+    | Some `Done -> ()
+    | Some `Active ->
+        (* path : le plus récent en tête ; le cycle va de k à k *)
+        let rec upto = function [] -> [] | x :: r -> if x = k then [x] else x :: upto r in
+        let cyc = List.rev (upto path) @ [k] in
+        let (l, _) = Hashtbl.find tbl k in
+        Loc.error l "cycle de %s : %s" what (String.concat " -> " cyc)
+    | None ->
+        Hashtbl.replace state k `Active;
+        let (_, deps) = Hashtbl.find tbl k in
+        List.iter (fun d -> if Hashtbl.mem tbl d then visit (k :: path) d) deps;
+        Hashtbl.replace state k `Done;
+        out := k :: !out
+  in
+  List.iter (fun (k, _, _) -> visit [] k) nodes;
+  List.rev !out
+
+(* ---------- Fusion des environnements hérités ---------- *)
+
+let merge_into (dst : env) (src : env) =
+  let merge what tbl stbl getorigin =
+    Hashtbl.iter
+      (fun x v ->
+         match Hashtbl.find_opt tbl x with
+         | None -> Hashtbl.replace tbl x v
+         | Some v' ->
+             let (o, l) = getorigin v and (o', _) = getorigin v' in
+             if o <> o' then Loc.error l "%s « %s » défini à la fois dans %s et dans %s" what x o o')
+      stbl in
+  merge "sorte" dst.sorts src.sorts (fun v -> v);
+  merge "symbole" dst.syms src.syms (fun d -> (d.sorigin, d.sloc));
+  merge "conversion" dst.convs src.convs (fun v -> v);
+  merge "règle" dst.rules src.rules (fun v -> v)
+
+(* listes sans doublons, dans l'ordre *)
+let union key l1 l2 =
+  l1 @ List.filter (fun x -> not (List.exists (fun y -> key y = key x) l1)) l2
+
+let prelude_env classical =
+  let e = empty_env () in
+  List.iter (fun r -> Hashtbl.replace e.rules r.K.rt_name ("prélude", Loc.dummy)) (prelude classical);
+  List.iter (fun c -> Hashtbl.replace e.convs c.K.ct_name ("prélude", Loc.dummy)) K.conv_prelude;
+  e
+
+(* ---------- Élaboration des fichiers ---------- *)
+
+let get_sig infos (l, x) =
+  match Hashtbl.find_opt infos x with
+  | Some (ISig s) -> s
+  | Some _ -> Loc.error l "« %s » n'est pas une signature" x
+  | None -> Loc.error l "signature inconnue « %s »" x
+
+let get_theory infos (l, x) =
+  match Hashtbl.find_opt infos x with
+  | Some (ITheory t) -> t
+  | Some _ -> Loc.error l "« %s » n'est pas une théorie" x
+  | None -> Loc.error l "théorie inconnue « %s »" x
+
+let get_formal infos (l, x) =
+  match Hashtbl.find_opt infos x with
+  | Some (IFormal f) -> f
+  | Some _ -> Loc.error l "« %s » n'est pas un fichier formal" x
+  | None -> Loc.error l "fichier formal inconnu « %s »" x
+
+let elab_sig infos (f : file) : sig_info =
+  let name = snd f.fname in
+  let origin = name in
+  let parents = List.map (get_sig infos) f.parents in
+  let env = empty_env () in
+  List.iter (fun p -> merge_into env p.si_env) parents;
+  let anc = List.fold_left (fun acc p -> union Fun.id acc p.si_anc) [] parents @ [name] in
+  let sorts = List.fold_left (fun acc p -> union Fun.id acc p.si_sorts) [] parents in
+  let syms = List.fold_left (fun acc p -> union (fun d -> d.sdecl.K.sd_name) acc p.si_syms) [] parents in
+  let convs = List.fold_left (fun acc p -> union (fun c -> c.K.ct_name) acc p.si_convs) [] parents in
+  (* le prélude occupe ses noms de conversions *)
+  Hashtbl.iter (fun x v -> if not (Hashtbl.mem env.convs x) then Hashtbl.replace env.convs x v)
+    (prelude_env false).convs;
+  let own_sorts = ref [] and own_syms = ref [] and own_convs = ref [] in
+  (* sortes, puis symboles, puis conversions : rien de récursif *)
+  List.iter (function
+      | DSort n -> elab_sort env origin n; own_sorts := snd n :: !own_sorts
+      | DSymbol _ | DConv _ -> ()
+      | d ->
+          let l = match d with
+            | DOrder (l, _, _) | DLogic (l, _) -> l
+            | DDef { name; _ } | DTheorem { name; _ } -> fst name
+            | DAxiom { name; _ } | DRule { name; _ } -> fst name
+            | _ -> Loc.dummy in
+          Loc.error l "déclaration interdite dans une signature (seulement sort, symbol, conv)")
+    f.decls;
+  List.iter (function
+      | DSymbol { name = n; params; spec; guards } ->
+          ignore (elab_symbol env origin ~name:n ~params ~spec ~guards);
+          own_syms := Hashtbl.find env.syms (snd n) :: !own_syms
+      | _ -> ()) f.decls;
+  List.iter (function
+      | DConv { name = n; params; mvars; lhs; rhs; guards } ->
+          own_convs := elab_conv env origin ~name:n ~params ~mvars ~lhs ~rhs ~guards :: !own_convs
+      | _ -> ()) f.decls;
+  let own_sorts = List.rev !own_sorts and own_syms = List.rev !own_syms
+  and own_convs = List.rev !own_convs in
+  { si_name = name; si_path = f.path; si_anc = anc;
+    si_sorts = sorts @ own_sorts; si_syms = syms @ own_syms; si_convs = convs @ own_convs;
+    si_env = env;
+    si_own = (List.length own_sorts, List.length own_syms, List.length own_convs) }
+
+(* Les définitions d'un fichier, dans l'ordre de leurs dépendances. *)
+let sort_defs decls : def_r list =
+  let defs = List.filter_map (function
+      | DDef (r : def_r) -> Some (snd r.name, (fst r.name, r))
+      | _ -> None) decls in
+  let names = List.map fst defs in
+  let nodes = List.map (fun (x, (l, (r : def_r))) ->
+      let deps = free_term (List.map snd (List.map fst r.args)) [] r.body in
+      (x, l, List.filter (fun y -> List.mem y names) deps)) defs in
+  List.map (fun x -> snd (List.assoc x defs)) (topo "définitions" nodes)
+
+let elab_theory infos (f : file) : theory_info =
+  let name = snd f.fname in
+  let origin = name in
+  let sg = get_sig infos (Option.get f.on_) in
+  let parents = List.map (get_theory infos) f.parents in
+  List.iter2
+    (fun p (l, x) ->
+       if not (List.mem p.ti_sig.si_name sg.si_anc) then
+         Loc.error l "la théorie %s est sur %s, qui n'est pas incluse dans %s" x p.ti_sig.si_name sg.si_name)
+    parents f.parents;
+  (* ordre et logique : propres, sinon hérités *)
+  let own_order = List.filter_map (function DOrder (l, n, p) -> Some (l, n, p) | _ -> None) f.decls in
+  let own_logic = List.filter_map (function DLogic (l, c) -> Some (l, c) | _ -> None) f.decls in
+  let kb = function BFin k -> K.Fin k | BOmega -> K.Omega in
+  let order =
+    match own_order, parents with
+    | [(_, n, p)], _ -> (kb n, kb p)
+    | (l, _, _) :: _ :: _, _ -> Loc.error l "ordre fixé deux fois"
+    | [], p :: rest ->
+        List.iter (fun q -> if q.ti_order <> p.ti_order then
+                      Loc.error (fst f.fname) "ordres hérités différents : %s et %s"
+                        (Sorts.show_order p.ti_order) (Sorts.show_order q.ti_order)) rest;
+        p.ti_order
+    | [], [] -> Loc.error (fst f.fname) "ordre non fixé (« order (n, p) »)" in
+  (match order with
+   | (_, K.Fin 0) -> Loc.error (fst f.fname) "p = 0 : la sorte O n'existerait pas"
+   | _ -> ());
+  let classical =
+    match own_logic with
+    | [(_, c)] -> c
+    | (l, _) :: _ :: _ -> Loc.error l "logique fixée deux fois"
+    | [] -> List.exists (fun p -> p.ti_classical) parents in
+  let env = copy_env sg.si_env in
+  let env = { env with order = Some order } in
+  List.iter (fun p -> merge_into env { p.ti_env with order = None }) parents;
+  merge_into env (prelude_env classical);
+  let anc = List.fold_left (fun acc p -> union Fun.id acc p.ti_anc) [] parents @ [name] in
+  let defs = List.fold_left (fun acc p -> union (fun d -> d.sdecl.K.sd_name) acc p.ti_defs) [] parents in
+  let deltas = List.fold_left (fun acc p -> union (fun c -> c.K.ct_name) acc p.ti_deltas) [] parents in
+  let rules = List.fold_left (fun acc p -> union (fun r -> r.K.rt_name) acc p.ti_rules) [] parents in
+  List.iter (function
+      | DSort (l, _) | DSymbol { name = (l, _); _ } | DConv { name = (l, _); _ } ->
+          Loc.error l "déclaration de signature dans une théorie"
+      | DTheorem ({ name = (l, _); _ } : theorem_r) -> Loc.error l "théorème dans une théorie (à mettre dans un formal)"
+      | _ -> ()) f.decls;
+  let items = ref [] in
+  List.iter (fun (r : def_r) ->
+      let d = elab_def env origin ~name:r.name ~params:r.params ~args:r.args ~ty:r.ty
+          ~body:r.body ~guards:r.guards in
+      items := IDef (snd r.name, d) :: !items)
+    (sort_defs f.decls);
+  List.iter (function
+      | DAxiom { name = n; params; mvars; stmt; guards } ->
+          let (r, o) = elab_rule env origin ~name:n ~params ~mvars ~prems:[] ~concl:stmt ~guards in
+          items := IRule (snd n, true, r, o) :: !items
+      | DRule { name = n; params; mvars; prems; concl; guards } ->
+          let (r, o) = elab_rule env origin ~name:n ~params ~mvars ~prems ~concl ~guards in
+          items := IRule (snd n, false, r, o) :: !items
+      | _ -> ()) f.decls;
+  let items = List.rev !items in
+  let own_defs = List.filter_map (function IDef (x, _) -> Some (Hashtbl.find env.syms x) | _ -> None) items in
+  let own_deltas = List.filter_map (function IDef (_, d) -> Some d.d_delta | _ -> None) items in
+  let own_rules = List.filter_map (function IRule (_, _, r, _) -> Some r | _ -> None) items in
+  { ti_name = name; ti_path = f.path; ti_sig = sg; ti_anc = anc; ti_order = order;
+    ti_classical = classical; ti_defs = defs @ own_defs; ti_deltas = deltas @ own_deltas;
+    ti_rules = rules @ own_rules; ti_env = env; ti_items = items }
+
+let elab_formal infos (f : file) : formal_info =
+  let name = snd f.fname in
+  let th = get_theory infos (Option.get f.on_) in
+  let used = List.map (get_formal infos) f.parents in
+  List.iter2
+    (fun u (l, x) ->
+       if not (List.mem u.fi_theory.ti_name th.ti_anc) then
+         Loc.error l "%s est sur la théorie %s, qui n'est pas incluse dans %s" x u.fi_theory.ti_name th.ti_name)
+    used f.parents;
+  let env = copy_env th.ti_env in
+  List.iter (fun u ->
+      (* seuls les ajouts du formal utilisé : ses définitions et théorèmes *)
+      List.iter (fun d -> merge_into env
+                     (let e = empty_env () in Hashtbl.replace e.syms d.sdecl.K.sd_name d;
+                      Hashtbl.replace e.convs d.sdecl.K.sd_name (d.sorigin, d.sloc); e)) u.fi_defs;
+      List.iter (fun t -> merge_into env
+                     (let e = empty_env () in Hashtbl.replace e.rules t.th_name (t.th_origin, t.th_loc); e))
+        u.fi_thms) used;
+  let defs = List.fold_left (fun acc u -> union (fun d -> d.sdecl.K.sd_name) acc u.fi_defs) [] used in
+  let deltas = List.fold_left (fun acc u -> union (fun c -> c.K.ct_name) acc u.fi_deltas) [] used in
+  let thms = List.fold_left (fun acc u -> union (fun t -> t.th_name) acc u.fi_thms) [] used in
+  List.iter (function
+      | DSort (l, _) | DSymbol { name = (l, _); _ } | DConv { name = (l, _); _ } ->
+          Loc.error l "déclaration de signature dans un fichier formal"
+      | DAxiom { name = (l, _); _ } | DRule { name = (l, _); _ } ->
+          Loc.error l "axiome ou règle dans un fichier formal (à mettre dans une théorie)"
+      | DOrder (l, _, _) | DLogic (l, _) -> Loc.error l "l'ordre et la logique sont fixés par la théorie"
+      | _ -> ()) f.decls;
+  let own_defs = List.map (fun (r : def_r) ->
+      (snd r.name, elab_def env name ~name:r.name ~params:r.params ~args:r.args ~ty:r.ty
+         ~body:r.body ~guards:r.guards)) (sort_defs f.decls) in
+  (* théorèmes, dans l'ordre de leurs dépendances (règles utilisées) *)
+  let ths = List.filter_map (function DTheorem (r : theorem_r) -> Some (snd r.name, r) | _ -> None) f.decls in
+  let names = List.map fst ths in
+  let nodes = List.map (fun (x, (r : theorem_r)) ->
+      let deps = rules_of_proof [] [] r.proof in
+      (x, fst r.name, List.filter (fun y -> List.mem y names) deps)) ths in
+  let own_thms = List.map (fun x ->
+      let (r : theorem_r) = List.assoc x ths in
+      elab_theorem env name ~name:r.name ~params:r.params ~mvars:r.mvars ~ctxv:r.ctx
+        ~hyps:r.hyps ~concl:r.concl ~proof:r.proof ~guards:r.guards)
+      (topo "théorèmes" nodes) in
+  let own_syms = List.map (fun (x, _) -> Hashtbl.find env.syms x) own_defs in
+  { fi_name = name; fi_path = f.path; fi_theory = th;
+    fi_defs = defs @ own_syms; fi_deltas = deltas @ List.map (fun (_, d) -> d.d_delta) own_defs;
+    fi_thms = thms @ own_thms; fi_own_defs = own_defs; fi_own_thms = own_thms; fi_env = env }
+
+(* ---------- Confrontation avec le noyau extrait ---------- *)
+
+exception Kernel_disagrees of Loc.t * string
+
+let kernel_check (i : info) =
+  match i with
+  | ISig _ -> ()
+  | ITheory ti ->
+      let (n, p) = ti.ti_order in
+      let (tbl, ct, rt) = theory_tables ti in
+      List.iter (function
+          | IDef (x, d) ->
+              if d.d_delta.K.ct_arity = 0 && not (K.kconv_ok n p tbl ct x) then
+                raise (Kernel_disagrees (Loc.dummy, "définition " ^ x))
+          | IRule (x, _, r, _) ->
+              if r.K.rt_arity = 0 && not (K.krule_ok n p tbl rt x) then
+                raise (Kernel_disagrees (Loc.dummy, "règle " ^ x)))
+        ti.ti_items
+  | IFormal fi ->
+      let (n, p) = fi.fi_theory.ti_order in
+      let (tbl, ct, _) = formal_tables fi in
+      List.iter (fun (x, d) ->
+          if d.d_delta.K.ct_arity = 0 && not (K.kconv_ok n p tbl ct x) then
+            raise (Kernel_disagrees (Loc.dummy, "définition " ^ x))) fi.fi_own_defs;
+      List.iter (fun t ->
+          if t.th_pnames = [] && not (K.kform_ok n p tbl t.th_ctx t.th_hyps t.th_concl) then
+            raise (Kernel_disagrees (t.th_loc, "énoncé de " ^ t.th_name))) fi.fi_own_thms
+
+(* ---------- Chargement ---------- *)
+
+let source_ext p =
+  List.exists (Filename.check_suffix p) [".sig"; ".theory"; ".formal"]
+
+let expand_paths paths =
+  List.concat_map (fun p ->
+      if Sys.is_directory p then
+        Sys.readdir p |> Array.to_list |> List.sort compare
+        |> List.filter source_ext |> List.map (Filename.concat p)
+      else [p]) paths
+
+let check_ext (f : file) =
+  let expected = "." ^ kind_name f.kind in
+  if not (Filename.check_suffix f.path expected) then
+    Loc.error (fst f.fname) "un fichier %s doit avoir l'extension %s" (kind_name f.kind) expected
+
+let load (paths : string list) : project =
+  let files = List.map Parser.parse_path (expand_paths paths) in
+  List.iter check_ext files;
+  let byname = Hashtbl.create 16 in
+  List.iter (fun f ->
+      let (l, x) = f.fname in
+      match Hashtbl.find_opt byname x with
+      | Some g -> Loc.error l "« %s » est déjà déclaré dans %s" x g.path
+      | None -> Hashtbl.replace byname x f) files;
+  let deps f = (match f.on_ with Some n -> [n] | None -> []) @ f.parents in
+  List.iter (fun f -> List.iter (fun (l, x) ->
+      if not (Hashtbl.mem byname x) then Loc.error l "« %s » introuvable" x) (deps f)) files;
+  let nodes = List.map (fun f -> (snd f.fname, fst f.fname, List.map snd (deps f))) files in
+  let order_ = topo "fichiers" nodes in
+  let infos = Hashtbl.create 16 in
+  List.iter (fun x ->
+      let f = Hashtbl.find byname x in
+      let i = match f.kind with
+        | KSig -> ISig (elab_sig infos f)
+        | KTheory -> ITheory (elab_theory infos f)
+        | KFormal -> IFormal (elab_formal infos f) in
+      kernel_check i;
+      Hashtbl.replace infos x i) order_;
+  { files; infos; order_ }

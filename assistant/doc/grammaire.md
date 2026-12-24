@@ -52,6 +52,24 @@ arg ::= t                        argument de spécification ι s
 analyseurs sont distincts. Les noms sont résolus à l'analyse : variables liées
 d'abord, puis métavariables, puis symboles et définitions.
 
+Précisions fixées par le front-end (`sfc`, phase 5) :
+
+- **`c(…)` et `f (…)`** : une parenthèse collée au nom donne les arguments
+  du symbole ou de la variable du métalangage ; séparée par une espace,
+  c'est une application de la langue objet (`f (succ(n))`).
+- **Priorités**, de la plus faible à la plus forte : `forall`, `exists`,
+  `fun` (qui portent aussi loin que possible à droite), `<->` (non
+  associatif), `->` (à droite), `\/`, `/\` (à droite), `~`, `=` (non
+  associatif), l'application objet (à gauche).
+- **Paramètres de sorte omis** : `add(m, n)`, `rec(z, k r. succ(r), n)` ;
+  ils sont inférés par unification. Un paramètre qu'aucun argument ne
+  détermine doit être donné (« sorte non déterminée »).
+- **Mots réservés** : `sig theory formal extends on uses sort symbol conv
+  where order logic def axiom rule theorem proof qed forall exists fun by
+  True False`.
+- Les identificateurs commencent par une lettre (ou un caractère non
+  ASCII) et contiennent des lettres, des chiffres, `_` et `'`.
+
 ## 3. Fichier `.sig`
 
 ```
@@ -105,10 +123,19 @@ rule induction (P : [N] -> O) (t : N) :
   défini ne peut pas apparaître dans le membre gauche d'une conversion
   (`conv` d'une `sig`), seulement dans les membres droits et les règles de
   déduction.
-- `axiom nom : φ` est une règle sans prémisse.
+- `axiom nom{params} (métavariables) : φ where garde` est une règle sans
+  prémisse (paramètres, métavariables et garde facultatifs).
 - `rule nom{params} (métavariables) : prémisses ==> conclusion`, où une
   prémisse est `[x : ty, …] h₁, …, h_k |- but` (variables propres, hypothèses
-  ajoutées, but) et les prémisses sont séparées par `;`.
+  ajoutées, but) et les prémisses sont séparées par `;`. Sans prémisse :
+  `rule nom : ==> φ`.
+- `order` et `logic` peuvent être omis dans une théorie qui en étend une
+  autre : ils sont alors hérités.
+- Les déclarations de signature (`sort`, `symbol`, `conv`) sont interdites
+  dans une théorie, et les théorèmes aussi (ils vont dans un `formal`).
+- La contrainte de D11 (pas de symbole défini dans le membre gauche d'une
+  conversion) est automatique : les conversions sont dans les `sig`, qui ne
+  voient pas les définitions des théories ni des `formal`.
 - **Règles intégrées** selon `logic` : `imp_I`, `imp_E`, `and_I`,
   `and_E1`, `and_E2`, `or_I1`, `or_I2`, `or_E`, `top_I`, `bot_E`,
   `all_I{s}`, `all_E{s}`, `ex_I{s}`, `ex_E{s}`, `eq_refl{s}`,
@@ -141,10 +168,17 @@ qed
   by π` — une **définition par description** : π prouve
   ∀x⃗ ∃!y φ(x⃗, y), et l'on ajoute le symbole avec l'axiome φ(x⃗, nom(x⃗)),
   sans conversion. Réservée aux `formal`, puisqu'elle demande une preuve.
-- `theorem nom{params} (métavariables) : [x : ty, …] h₁, … |- φ`, ou
-  simplement `theorem nom : φ`. Un théorème prouvé devient une **règle
+- `theorem nom{params} (métavariables) : [x : ty, …] h₁, … |- φ where garde`,
+  ou simplement `theorem nom : φ`. Un théorème prouvé devient une **règle
   dérivée** du même nom : ses métavariables et ses variables de contexte
-  sont les métavariables de la règle, ses hypothèses en sont les prémisses.
+  sont les métavariables de la règle (dans cet ordre), ses hypothèses en
+  sont les prémisses.
+- Une hypothèse peut être nommée, `h : φ` ; sinon, la i-ième s'appelle `h`
+  (i = 1), `h2`, `h3`, … Deux hypothèses ne peuvent pas avoir le même nom.
+- Dans un fichier, les définitions et les théorèmes peuvent être donnés
+  dans n'importe quel ordre (D9) : le front-end les trie selon leurs
+  dépendances (symboles utilisés, règles appelées dans les preuves) et
+  refuse les cycles.
 
 ### Termes de preuve
 
@@ -175,4 +209,5 @@ ordre qui suffit (sorte utilisée : grade ≤ (n,p) ; sorte quantifiée ou
 comparée : grade < (n,p)) et l'affiche.
 
 À l'ordre (2,1) : N et N → N sont quantifiables ; O, N → O et (N → N) → N
-sont de bord ; (N → N) → O n'existe pas.
+sont de bord, ainsi que (N → N) → O, de grade (2,1) ; (N → O) → O, de grade
+(2,2), n'existe pas.
