@@ -67,8 +67,8 @@ PreAsm[E,T] (`Topos/PreAsmT.v`) et PreAsmTot[E] (`Topos/PreAsmQ.v`) en un
 peu plus d'une seconde chacun. La normalisation forte et la confluence (`theories/Normalization/`)
 compilent en quatre secondes environ au total, dont moins de deux pour
 `Confluence.v`. Le noyau de l'assistant (`theories/Assistant/`) compile en
-quatre secondes environ, dont deux pour les exemples vérifiés par
-`vm_compute`.
+un peu plus de trois secondes, dont moins de deux pour les exemples
+vérifiés par `vm_compute`.
 
 ## Organisation
 
