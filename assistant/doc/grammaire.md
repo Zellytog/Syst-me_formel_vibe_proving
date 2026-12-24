@@ -1,0 +1,162 @@
+# Grammaire des fichiers sources (version 0, preuve de concept)
+
+Trois sortes de fichiers : `.sig` (le système), `.theory` (la théorie),
+`.formal` (définitions et théorèmes). Commentaires : `(* … *)`.
+
+## 1. Sortes et spécifications
+
+```
+ty   ::= Base                    sorte de base déclarée (N, …)
+       | O                       sorte des propositions
+       | ty -> ty                sorte flèche de la langue objet (à droite)
+       | s                       variable de sorte (dans un `for`, voir § 3)
+       | ( ty )
+
+spec ::= ty                      spécification ι ty
+       | [ spec , … , spec ] -> ty
+```
+
+Les crochets marquent l'arité **du métalangage** : `[N, [N, N] -> N] -> N`
+prend un argument de sorte N et un corps à deux variables liées. `N -> N`
+sans crochets est la sorte flèche **objet**.
+
+Les sortes existantes et quantifiables dépendent de l'ordre (n,p) fixé par la
+théorie (grades comme dans `Free.v` : base (0,0), O (0,1),
+gr(a → b) = garr(gr a, gr b)).
+
+## 2. Termes et formules
+
+```
+t ::= x                          variable (de spécification ι s)
+    | x ( arg , … , arg )        variable du métalangage appliquée
+    | c                          symbole sans argument
+    | c{ty, …, ty}               symbole d'une famille, paramètres de sorte
+    | c ( arg , … , arg )        symbole appliqué (paramètres éventuels avant)
+    | fun x : ty . t             λ de la langue objet
+    | t t                        application de la langue objet
+    | True | False
+    | t -> t | t /\ t | t \/ t   connecteurs (-> à droite)
+    | ~ t                        sucre : t -> False
+    | t <-> t                    sucre : (t -> t') /\ (t' -> t)
+    | forall x y : ty , t        quantificateurs (sorte quantifiable)
+    | exists x : ty , t
+    | t = t                      égalité (sorte inférée, quantifiable)
+    | ( t )
+
+arg ::= t                        argument de spécification ι s
+      | x₁ … x_k . t             corps sous k lieurs (sortes données par la
+                                 spécification du symbole)
+```
+
+`->` est la sorte flèche dans `ty` et l'implication dans `t` : les deux
+analyseurs sont distincts. Les noms sont résolus à l'analyse : variables liées
+d'abord, puis métavariables, puis symboles et définitions.
+
+## 3. Fichier `.sig`
+
+```
+sig Arith extends Base₁, Base₂     (* extends optionnel *)
+
+sort N
+
+symbol zero : N
+symbol succ : [N] -> N
+symbol rec{s} : [s, [N, s] -> s, N] -> s   where data s
+
+conv rec_zero{s} (z : s) (st : [N, s] -> s) :
+  rec{s}(z, n r. st(n, r), zero) ~> z
+  where data s
+```
+
+- Une famille déclare ses **paramètres de sorte** entre accolades, et une
+  **garde** facultative après `where` : `quant s` (s quantifiable),
+  `data s` (hauteur propositionnelle nulle), combinées par `,`. Une famille
+  n'existe qu'aux sortes qui satisfont la garde et pour lesquelles sa
+  spécification est bien formée à l'ordre courant.
+- Une **conversion** a des métavariables `(x : spec)` et deux membres. Le
+  sens `~>` n'est qu'une indication pour la recherche de certificats : la
+  conversion engendrée est symétrique.
+- **Intégré à toute signature** : O, ⊤, ⊥, ∧, ∨, →, ∀_s, ∃_s, =_s
+  (s quantifiable), λ et app (sortes flèches présentes) et la conversion β.
+
+## 4. Fichier `.theory`
+
+```
+theory HA on Arith extends T₀      (* extends optionnel *)
+order (2, 1)                       (* n, p ∈ ℕ ∪ {ω} *)
+logic intuitionistic               (* ou classical : ajoute le tiers exclu *)
+
+axiom succ_inj : forall m n : N, succ(m) = succ(n) -> m = n
+
+rule induction (P : [N] -> O) (t : N) :
+  |- P(zero) ;
+  [n : N] P(n) |- P(succ(n))
+  ==> P(t)
+```
+
+- `axiom nom : φ` est une règle sans prémisse.
+- `rule nom{params} (métavariables) : prémisses ==> conclusion`, où une
+  prémisse est `[x : ty, …] h₁, …, h_k |- but` (variables propres, hypothèses
+  ajoutées, but) et les prémisses sont séparées par `;`.
+- **Règles intégrées** selon `logic` : `imp_I`, `imp_E`, `and_I`,
+  `and_E1`, `and_E2`, `or_I1`, `or_I2`, `or_E`, `top_I`, `bot_E`,
+  `all_I{s}`, `all_E{s}`, `ex_I{s}`, `ex_E{s}`, `eq_refl{s}`,
+  `eq_subst{s}`, et `em` en logique classique. Leurs formes exactes sont
+  celles de `Logic/Propositional.v` et de `Quantifiers/Quant.v`.
+
+## 5. Fichier `.formal`
+
+```
+formal ArithBase on HA uses F₀      (* uses optionnel *)
+
+def add (m n : N) : N := rec{N}(m, k r. succ(r), n)
+
+theorem zero_add : forall n : N, add(zero, n) = n
+proof
+  all_I{N}[n. add(zero, n) = n](
+    \n. induction[k. add(zero, k) = k, n](
+      conv zero = zero by eq_refl{N}[zero],
+      \k ih. conv succ(add(zero, k)) = succ(k)
+             by eq_subst{N}[x. succ(add(zero, k)) = succ(x), add(zero, k), k](
+                  ih, eq_refl{N}[succ(add(zero, k))])))
+qed
+```
+
+- `def nom (x : ty …) : ty := t` : un nouveau symbole d'arité
+  `[ty, …] -> ty` et la conversion δ `nom(x⃗) ~> t`. Les définitions ne sont
+  pas récursives.
+- `theorem nom{params} (métavariables) : [x : ty, …] h₁, … |- φ`, ou
+  simplement `theorem nom : φ`. Un théorème prouvé devient une **règle
+  dérivée** du même nom : ses métavariables et ses variables de contexte
+  sont les métavariables de la règle, ses hypothèses en sont les prémisses.
+
+### Termes de preuve
+
+```
+π ::= h                                  hypothèse nommée
+    | R{ty, …}[inst, …](p, …)           règle R, paramètres de sorte,
+                                         instances des métavariables, une
+                                         sous-preuve par prémisse
+    | conv φ by π                        π prouve φ, φ convertible au but
+    | ( π )
+
+inst ::= arg | _                         `_` : inféré par unification du
+                                         premier ordre sur la conclusion
+p    ::= π | \x … h … . π                lie, dans l'ordre, les variables
+                                         propres puis les hypothèses de la
+                                         prémisse
+```
+
+Les paramètres de sorte et les instances peuvent être omis quand le
+front-end sait les inférer. Le certificat de `conv` est cherché par le
+front-end (β, δ, conversions de la `sig`).
+
+## 6. Ordre (n,p)
+
+L'ordre est fixé par la théorie ; tout est vérifié à cet ordre. Le
+front-end calcule en plus, pour chaque énoncé et chaque preuve, le plus petit
+ordre qui suffit (sorte utilisée : grade ≤ (n,p) ; sorte quantifiée ou
+comparée : grade < (n,p)) et l'affiche.
+
+À l'ordre (2,1) : N et N → N sont quantifiables ; O, N → O et (N → N) → N
+sont de bord ; (N → N) → O n'existe pas.

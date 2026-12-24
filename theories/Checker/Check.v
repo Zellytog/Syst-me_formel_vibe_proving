@@ -1,7 +1,11 @@
 (** * Vérificateur de dérivations
 
     Seconde brique du vérificateur certifié. Une *théorie brute* est une
-    liste de règles de déduction brutes, de la même forme que les règles
+    famille de règles de déduction brutes, désignées par des **noms** d'un
+    type quelconque et données par une fonction de recherche [rule_of]
+    (une liste indexée par sa position en est un cas particulier ; les
+    gabarits de règles paramétrés par des sortes en sont un autre). Les
+    règles sont de la même forme que les règles
     intrinsèques de [Logic/Judgment.v] (contexte de métavariables,
     prémisses avec extension du contexte et hypothèses, conclusion). Une
     *preuve brute* a un constructeur par constructeur de [deriv] :
@@ -32,7 +36,7 @@ From SF.Checker Require Import Raw.
 
 Section RawRules.
 
-Context {Srt : Type} (RSym : Type) (Cert : Type).
+Context {Srt : Type} (RSym : Type) (Cert : Type) (RName : Type).
 
 Record rpremise := {
   rp_ext : list (spec Srt);      (* variables propres ajoutées *)
@@ -49,7 +53,7 @@ Record rrule := {
 Inductive rproof : Type :=
 | pax (n : nat)                                    (* n-ième hypothèse *)
 | pconv (c : Cert) (ψ : rtm RSym) (π : rproof)     (* π prouve ψ, et ψ ∼ but *)
-| prule (i : nat) (v : rargs RSym) (ps : rproofs)  (* règle i, instance v *)
+| prule (i : RName) (v : rargs RSym) (ps : rproofs) (* règle i, instance v *)
 with rproofs : Type :=
 | pnil
 | pcons (π : rproof) (ps : rproofs).
@@ -64,13 +68,13 @@ Arguments rp_goal {Srt RSym} r.
 Arguments rr_ctx {Srt RSym} r.
 Arguments rr_prems {Srt RSym} r.
 Arguments rr_concl {Srt RSym} r.
-Arguments rproof RSym Cert : clear implicits.
-Arguments rproofs RSym Cert : clear implicits.
-Arguments pax {RSym Cert} n.
-Arguments pconv {RSym Cert} c ψ π.
-Arguments prule {RSym Cert} i v ps.
-Arguments pnil {RSym Cert}.
-Arguments pcons {RSym Cert} π ps.
+Arguments rproof RSym Cert RName : clear implicits.
+Arguments rproofs RSym Cert RName : clear implicits.
+Arguments pax {RSym Cert RName} n.
+Arguments pconv {RSym Cert RName} c ψ π.
+Arguments prule {RSym Cert RName} i v ps.
+Arguments pnil {RSym Cert RName}.
+Arguments pcons {RSym Cert RName} π ps.
 
 Scheme rproof_ind' := Induction for rproof Sort Prop
   with rproofs_ind' := Induction for rproofs Sort Prop.
@@ -139,15 +143,15 @@ Context (cert_check : forall Γ, Cert -> form Sym P Γ -> form Sym P Γ -> bool)
 Context (cert_sound : forall Γ c (φ ψ : form Sym P Γ),
             cert_check Γ c φ ψ = true -> conv C φ ψ).
 
-(** La théorie brute. *)
-Context (rules : list (rrule Srt RSym)).
+(** La théorie brute : des noms de règles et une fonction de recherche. *)
+Context (RName : Type) (rule_of : RName -> option (rrule Srt RSym)).
 
 Local Notation ctx := (ctx Srt).
 Local Notation form := (form Sym P).
 Local Notation rtm := (rtm RSym).
 Local Notation rargs := (rargs RSym).
-Local Notation rproof := (rproof RSym Cert).
-Local Notation rproofs := (rproofs RSym Cert).
+Local Notation rproof := (rproof RSym Cert RName).
+Local Notation rproofs := (rproofs RSym Cert RName).
 Local Notation elab := (elab Sym srt_eq_dec RSym rspec rsym_of).
 Local Notation elab_args := (elab_args Sym srt_eq_dec RSym rspec rsym_of).
 Local Notation erase := (erase Sym RSym renc).
@@ -199,7 +203,7 @@ Definition elab_rule (r : rrule Srt RSym) : option (drule Sym P) :=
 (** La famille intrinsèque engendrée par la théorie brute : les
     élaborations de ses règles. *)
 Definition RIdx : Type :=
-  { d : drule Sym P | exists i r, nth_error rules i = Some r /\ elab_rule r = Some d }.
+  { d : drule Sym P | exists i r, rule_of i = Some r /\ elab_rule r = Some d }.
 
 Definition Rfam (x : RIdx) : drule Sym P := proj1_sig x.
 
@@ -235,7 +239,7 @@ Fixpoint chk (Γ : ctx) (Ξ : list (form Γ)) (φ : form Γ) (π : rproof) {stru
       | None => false
       end
   | prule i vr ps =>
-      match nth_error rules i with
+      match rule_of i with
       | Some r =>
           match elab_rule r with
           | Some d =>
@@ -274,7 +278,7 @@ Proof.
     apply andb_true_iff in H as [Hc Hp].
     eapply d_conv; [apply (cert_sound Γ c); exact Hc|apply IH; exact Hp].
   - intros i vr ps IH Γ Ξ φ H. simpl in H.
-    destruct (nth_error rules i) as [r|] eqn:Er; [|discriminate].
+    destruct (rule_of i) as [r|] eqn:Er; [|discriminate].
     destruct (elab_rule r) as [d|] eqn:Ed; [|discriminate].
     destruct (elab_args Γ (d_ctx d) vr) as [v|]; [|discriminate].
     apply andb_true_iff in H as [Hφ Hp].

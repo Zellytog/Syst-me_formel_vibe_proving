@@ -1,0 +1,3 @@
+(* Arithmétique de Peano : la même, en logique classique. *)
+theory PA on Arith extends HA
+logic classical

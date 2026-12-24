@@ -66,13 +66,14 @@ PreAsm[E] à morphismes partiels (`Topos/PreAsmP.v`) en trois secondes, et
 PreAsm[E,T] (`Topos/PreAsmT.v`) et PreAsmTot[E] (`Topos/PreAsmQ.v`) en un
 peu plus d'une seconde chacun. La normalisation forte et la confluence (`theories/Normalization/`)
 compilent en quatre secondes environ au total, dont moins de deux pour
-`Confluence.v`.
+`Confluence.v`. Le noyau de l'assistant (`theories/Assistant/`) compile en
+moins de deux secondes, exemples vérifiés par `vm_compute` compris.
 
 ## Organisation
 
 Le développement est découpé en couches, chacune dans son dossier et
 n'important que les couches inférieures. Les chemins logiques suivent les
-dossiers : `SF.Syntax.Terms`, `SF.Calculus.System`, `SF.Logic.Judgment`, `SF.Functional.Arrow`, `SF.Quantifiers.Order`, `SF.Arithmetic.Arith`, `SF.SetTheory.Sets`, `SF.Extensions.Conservativity`, `SF.Models.Logic`, `SF.HA.Translation`, `SF.Fan.FT`, `SF.VE.Sound`, `SF.Free.Free`, `SF.Topos.PreAsmP`, `SF.Normalization.SN`, `SF.Checker.Raw`.
+dossiers : `SF.Syntax.Terms`, `SF.Calculus.System`, `SF.Logic.Judgment`, `SF.Functional.Arrow`, `SF.Quantifiers.Order`, `SF.Arithmetic.Arith`, `SF.SetTheory.Sets`, `SF.Extensions.Conservativity`, `SF.Models.Logic`, `SF.HA.Translation`, `SF.Fan.FT`, `SF.VE.Sound`, `SF.Free.Free`, `SF.Topos.PreAsmP`, `SF.Normalization.SN`, `SF.Checker.Raw`, `SF.Assistant.Kernel`.
 
 ### `theories/Syntax/` : la syntaxe
 
@@ -344,8 +345,23 @@ format de description des théories, conditions de bord sur les schémas
 |---|---|
 | `Raw.v` | **termes bruts** (`rtm`, `rargs` : indices de de Bruijn entiers, symboles dans un type quelconque, sans types dépendants) ; signature brute (`rspec`, `rsym_of`) ; **élaboration** `elab Γ t : option {s & tm Γ s}` (recherche typée des variables `lookup`, vérification des arités et des sortes des arguments), version booléenne `check` et `realize` (un terme brut accepté désigne un terme intrinsèque) ; **effacement** `erase` ; **aller-retour** : `elab_erase` (complétude, d'où `check_erase`) et `erase_elab` (adéquation). Aucun axiome : l'unicité des preuves d'égalité entre sortes vient de leur décidabilité |
 | `RawExamples.v` | la syntaxe brute du λ-calcul ; vérifications par `vm_compute` (λx. x bien formé, variable libre et mauvaise arité rejetées) ; aller-retour sur le membre gauche de β |
-| `Check.v` | **le vérificateur de dérivations** : règles brutes (`rrule` : métavariables, prémisses `rpremise` avec extension du contexte et hypothèses, conclusion), de la même forme que `drule` ; **preuves brutes** (`rproof` : `pax n`, la n-ième hypothèse ; `pconv c ψ π`, conversion avec certificat ; `prule i v ps`, règle i instanciée par le vecteur brut v, une sous-preuve par prémisse) ; élaboration des formules et des règles (`elab_form`, `elab_rule`) ; la famille intrinsèque `Rfam` des élaborations des règles brutes ; égalité des formules par effacement (`form_eqb`, injectivité de `erase`) ; le vérificateur `chk`, qui instancie les prémisses par la substitution héréditaire intrinsèque ; **correction** `chk_sound : chk Γ Ξ φ π = true → deriv C P Rfam Γ Ξ φ`, et `check_judgment_sound` pour un jugement donné en brut. Les conversions passent par une interface (type de certificats, vérification correcte pour C). Aucun axiome |
+| `Check.v` | **le vérificateur de dérivations** : règles brutes **nommées** (un type de noms quelconque et une fonction de recherche `rule_of` ; une liste indexée par sa position en est un cas particulier, les gabarits paramétrés par des sortes de `Assistant/` un autre) (`rrule` : métavariables, prémisses `rpremise` avec extension du contexte et hypothèses, conclusion), de la même forme que `drule` ; **preuves brutes** (`rproof` : `pax n`, la n-ième hypothèse ; `pconv c ψ π`, conversion avec certificat ; `prule i v ps`, règle i instanciée par le vecteur brut v, une sous-preuve par prémisse) ; élaboration des formules et des règles (`elab_form`, `elab_rule`) ; la famille intrinsèque `Rfam` des élaborations des règles brutes ; égalité des formules par effacement (`form_eqb`, injectivité de `erase`) ; le vérificateur `chk`, qui instancie les prémisses par la substitution héréditaire intrinsèque ; **correction** `chk_sound : chk Γ Ξ φ π = true → deriv C P Rfam Γ Ξ φ`, et `check_judgment_sound` pour un jugement donné en brut. Les conversions passent par une interface (type de certificats, vérification correcte pour C). Aucun axiome |
 | `CheckExamples.v` | l'implication intuitionniste comme théorie brute : ⊢ A ⇒ (B ⇒ A) vérifié par `vm_compute` et transformé en `deriv` (`K_deriv`), preuve fausse rejetée ; un fragment du premier ordre avec ∀I (variable propre, métavariable φ : [D] → P) et ∀E : ⊢ ∀x. Q(x) ⇒ Q(x) et ∀x. Q(x) ⊢ Q(c) acceptés, Q(c) ⊢ ∀x. Q(x) rejeté (contrôle de la variable propre) |
+
+### `theories/Assistant/` : le noyau de l'assistant de preuve (en cours)
+
+Feuille de route : document `claude/assistant-roadmap.md` du projet. Les
+fichiers sources (`.sig`, `.theory`, `.formal`) sont décrits dans
+`assistant/doc/grammaire.md`, et le corpus d'acceptation (arithmétique HA et
+PA à l'ordre (2,1)) est dans `assistant/corpus/`. Le compilateur n'émettra
+que des **données** (des tables) ; tout ce qui demande une preuve est ici,
+une fois pour toutes.
+
+| Fichier | Contenu |
+|---|---|
+| `TableSig.v` | **signatures par tables** : sortes nommées (`fty string`), gabarits de sortes à variables (`sexp`) et de spécifications (`sspec`), gardes (`gQuant`, `gData`) ; une table de déclarations (nom, nombre de paramètres de sorte, gardes, gabarit) donne les constantes du **système libre** à l'ordre (n,p) (`kspec`, `K`, `Sym`), avec troncature automatique ; **symboles bruts** = symboles intrinsèques (`RSym := {σ & Sym σ}`), égalité décidable par une clé concrète injective (`key_of`, `key_inj`, `rsym_eq_dec`) ; **égalité des sortes transparente** (`sdec`, avec une unicité des preuves de `b = true` écrite à la main, `uip_true`) pour que `vm_compute` réduise les transports ; gabarits de symboles et de termes (`tsym`, `inst_rtm`), **gabarits de règles** paramétrés par des sortes (`rtemplate`, `inst_rule`) et leur recherche par nom (`rule_of`) ; **prélude logique** (déduction naturelle intuitionniste d'ordre (n,p), tiers exclu en option) ; normalisation forte et confluence de β pour tout système par table (`table_strong_normalization`, `table_confluence`) |
+| `Kernel.v` | **le noyau** : instanciation des jugements et des preuves gabarits (`inst_proof`), vérificateur `kcheck`, énoncé des théorèmes `kprovable` (« le jugement s'élabore et il est dérivable dans la théorie »), correction `kcheck_sound` |
+| `Examples.v` | HA à l'ordre (2,1) écrit à la main comme le compilateur le produira : table `Arith` (zéro, successeur, `rec{s}` aux sortes de données), règles HA (prélude, axiomes, récurrence) ; trois théorèmes vérifiés par `vm_compute` (∀n. n = n directement et par récurrence, succ(0) = 0 ⇒ ⊥) ; rejets (preuve fausse, ∀ sur N → O, de bord à l'ordre (2,1)) |
 
 ## Choix de conception
 
@@ -946,6 +962,9 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   dans le tripos d'un cadre quelconque (avec N ↦ nat et un ordre uniforme,
   il faudrait une évidence qui itère le pas). On le valide en passant par
   la relativisation à D_N (`HA/Model.v`).
+- Assistant (`Assistant/`) : pas encore de certificats de conversion (δ,
+  règles de la signature), de règles dérivées ni de définitions, ni de
+  front-end (phases 2 à 8 de la feuille de route).
 - Normalisation (`Normalization/`) : l'**existence** effective d'une forme
   normale (une fonction de normalisation) n'est pas énoncée ; elle demande
   de décider la présence d'un redex, donc de comparer les témoins de `Arr`.

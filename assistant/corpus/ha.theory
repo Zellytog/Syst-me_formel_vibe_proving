@@ -1,0 +1,13 @@
+(* Arithmétique de Heyting à l'ordre (2,1) : quantification sur N et
+   N -> N ; les prédicats N -> O sont au bord. *)
+theory HA on Arith
+order (2, 1)
+logic intuitionistic
+
+axiom succ_neq_zero : forall n : N, ~ (succ(n) = zero)
+axiom succ_inj : forall m n : N, succ(m) = succ(n) -> m = n
+
+rule induction (P : [N] -> O) (t : N) :
+  |- P(zero) ;
+  [n : N] P(n) |- P(succ(n))
+  ==> P(t)

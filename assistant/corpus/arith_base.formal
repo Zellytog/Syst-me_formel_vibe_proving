@@ -1,0 +1,54 @@
+(* Addition, multiplication, premiers théorèmes. *)
+formal ArithBase on HA
+
+def add (m n : N) : N := rec{N}(m, k r. succ(r), n)
+def mul (m n : N) : N := rec{N}(zero, k r. add(r, m), n)
+
+(* Par conversion seule : ordre minimal (1,1). *)
+theorem add_zero : forall n : N, add(n, zero) = n
+proof
+  all_I{N}[n. add(n, zero) = n](\n. conv n = n by eq_refl{N}[n])
+qed
+
+theorem add_succ : forall m n : N, add(m, succ(n)) = succ(add(m, n))
+proof
+  all_I{N}[m. forall n : N, add(m, succ(n)) = succ(add(m, n))](
+    \m. all_I{N}[n. add(m, succ(n)) = succ(add(m, n))](
+      \n. conv succ(add(m, n)) = succ(add(m, n))
+          by eq_refl{N}[succ(add(m, n))]))
+qed
+
+(* Par récurrence. *)
+theorem zero_add : forall n : N, add(zero, n) = n
+proof
+  all_I{N}[n. add(zero, n) = n](
+    \n. induction[k. add(zero, k) = k, n](
+      conv zero = zero by eq_refl{N}[zero],
+      \k ih. conv succ(add(zero, k)) = succ(k)
+             by eq_subst{N}[x. succ(add(zero, k)) = succ(x), add(zero, k), k](
+                  ih, eq_refl{N}[succ(add(zero, k))])))
+qed
+
+(* Une règle dérivée : la congruence du successeur. *)
+theorem succ_cong (a b : N) : a = b |- succ(a) = succ(b)
+proof
+  eq_subst{N}[x. succ(a) = succ(x), a, b](h, eq_refl{N}[succ(a)])
+qed
+
+theorem succ_add : forall m n : N, add(succ(m), n) = succ(add(m, n))
+proof
+  all_I{N}[m. forall n : N, add(succ(m), n) = succ(add(m, n))](
+    \m. all_I{N}[n. add(succ(m), n) = succ(add(m, n))](
+      \n. induction[k. add(succ(m), k) = succ(add(m, k)), n](
+        conv succ(m) = succ(m) by eq_refl{N}[succ(m)],
+        \k ih. conv succ(add(succ(m), k)) = succ(succ(add(m, k)))
+               by succ_cong[add(succ(m), k), succ(add(m, k))](ih))))
+qed
+
+(* Quantification sur N -> N : ordre minimal (2,1). *)
+theorem succ_is_function : exists f : N -> N, forall n : N, f n = succ(n)
+proof
+  ex_I{N -> N}[f. forall n : N, f n = succ(n), fun x : N. succ(x)](
+    conv forall n : N, succ(n) = succ(n)
+    by all_I{N}[n. succ(n) = succ(n)](\n. eq_refl{N}[succ(n)]))
+qed

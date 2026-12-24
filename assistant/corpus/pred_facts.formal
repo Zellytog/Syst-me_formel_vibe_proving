@@ -1,0 +1,9 @@
+(* Réutilisation : les théorèmes de ArithBase dans une théorie plus riche. *)
+formal PredFacts on HAPred uses ArithBase
+
+theorem pred_add_succ : forall n : N, pred(add(zero, succ(n))) = n
+proof
+  all_I{N}[n. pred(add(zero, succ(n))) = n](
+    \n. conv add(zero, n) = n
+        by all_E{N}[k. add(zero, k) = k, n](zero_add))
+qed

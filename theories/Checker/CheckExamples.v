@@ -74,15 +74,15 @@ Lemma no_cert_sound Γ c (φ ψ : form psym Pr Γ) : no_cert Γ c φ ψ = true -
 Proof. discriminate. Qed.
 
 Notation pchk := (chk psym psort_eq_dec rp rp_spec rp_sym rp_eq_dec (@rp_enc)
-                      Pr unit no_cert imp_theory).
-Notation IMP := (Rfam psym psort_eq_dec rp rp_spec rp_sym Pr imp_theory).
+                      Pr unit no_cert nat (nth_error imp_theory)).
+Notation IMP := (Rfam psym psort_eq_dec rp rp_spec rp_sym Pr nat (nth_error imp_theory)).
 
 (** ** Une preuve : ⊢ A ⇒ (B ⇒ A), dans le contexte [A; B; C] *)
 
 Definition rA : rtm rp := rv 0.
 Definition rB : rtm rp := rv 1.
 
-Definition K_proof : rproof rp unit :=
+Definition K_proof : rproof rp unit nat :=
   prule 0 (rcons rA (rcons (rimp rB rA) rnil))          (* ⇒I : A ⊢ B ⇒ A *)
     (pcons (prule 0 (rcons rB (rcons rA rnil))           (* ⇒I : B, A ⊢ A *)
               (pcons (pax 1) pnil))
@@ -94,7 +94,7 @@ Proof. vm_compute. reflexivity. Qed.
 Theorem K_deriv : deriv triv Pr IMP Γ3 [] (Imp A (Imp B A)).
 Proof.
   eapply (chk_sound psym psort_eq_dec rp rp_spec rp_sym rp_eq_dec (@rp_enc)
-            rp_enc_spec rp_enc_sym triv Pr unit no_cert no_cert_sound imp_theory).
+            rp_enc_spec rp_enc_sym triv Pr unit no_cert no_cert_sound nat (nth_error imp_theory)).
   exact K_checked.
 Qed.
 
@@ -184,11 +184,11 @@ Lemma no_certF_sound Γ c (φ ψ : form fsym F Γ) : no_certF Γ c φ ψ = true 
 Proof. discriminate. Qed.
 
 Notation fjudg := (check_judgment fsym fsort_eq_dec rf rf_spec rf_sym rf_eq_dec (@rf_enc)
-                     F unit no_certF fo_theory).
+                     F unit no_certF nat (nth_error fo_theory)).
 
 (** ⊢ ∀x. Q(x) ⇒ Q(x), dans le contexte vide. Le vecteur de ∀I est le
     corps λx. Q(x) ⇒ Q(x), écrit sous le lieur (x est l'indice 0). *)
-Definition refl_proof : rproof rf unit :=
+Definition refl_proof : rproof rf unit nat :=
   prule 0 (rcons (fimp (fQ (fv 0)) (fQ (fv 0))) rnil)
     (pcons (prule 2 (rcons (fQ (fv 0)) (rcons (fQ (fv 0)) rnil))
               (pcons (pax 0) pnil))
@@ -199,7 +199,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 (** ∀x. Q(x) ⊢ Q(c), dans le contexte [c : D] : ∀E instancié par
     λx. Q(x) et c. *)
-Definition inst_proof : rproof rf unit :=
+Definition inst_proof : rproof rf unit nat :=
   prule 1 (rcons (fQ (fv 0)) (rcons (fv 0) rnil)) (pcons (pax 0) pnil).
 
 Example inst_checked : fjudg [ιD] [fall (fQ (fv 0))] (fQ (fv 0)) inst_proof = true.
@@ -208,10 +208,10 @@ Proof. vm_compute. reflexivity. Qed.
 Theorem inst_deriv : exists Ξ φ,
   elab_forms fsym fsort_eq_dec rf rf_spec rf_sym F [ιD] [fall (fQ (fv 0))] = Some Ξ /\
   elab_form fsym fsort_eq_dec rf rf_spec rf_sym F [ιD] (fQ (fv 0)) = Some φ /\
-  deriv ftriv F (Rfam fsym fsort_eq_dec rf rf_spec rf_sym F fo_theory) [ιD] Ξ φ.
+  deriv ftriv F (Rfam fsym fsort_eq_dec rf rf_spec rf_sym F nat (nth_error fo_theory)) [ιD] Ξ φ.
 Proof.
   eapply (check_judgment_sound fsym fsort_eq_dec rf rf_spec rf_sym rf_eq_dec (@rf_enc)
-            rf_enc_spec rf_enc_sym ftriv F unit no_certF no_certF_sound fo_theory).
+            rf_enc_spec rf_enc_sym ftriv F unit no_certF no_certF_sound nat (nth_error fo_theory)).
   exact inst_checked.
 Qed.
 

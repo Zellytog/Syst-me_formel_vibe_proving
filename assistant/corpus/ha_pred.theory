@@ -1,0 +1,2 @@
+(* Extension de théorie : HA sur la signature étendue. *)
+theory HAPred on ArithPred extends HA

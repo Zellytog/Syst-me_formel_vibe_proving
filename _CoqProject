@@ -143,6 +143,9 @@ theories/Normalization/Candidates.v
 theories/Normalization/SN.v
 theories/Normalization/Confluence.v
 theories/Normalization/FreeSN.v
+theories/Assistant/TableSig.v
+theories/Assistant/Kernel.v
+theories/Assistant/Examples.v
 theories/Topos/PreAsmP.v
 theories/Topos/PreAsmT.v
 theories/Topos/PreAsmQ.v
