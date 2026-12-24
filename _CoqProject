@@ -138,6 +138,10 @@ theories/Free/CCCFree.v
 theories/Free/TriposFree.v
 theories/Free/QEFree.v
 theories/Free/PreAsmFree.v
+theories/Normalization/Reduction.v
+theories/Normalization/Candidates.v
+theories/Normalization/SN.v
+theories/Normalization/FreeSN.v
 theories/Topos/PreAsmP.v
 theories/Topos/PreAsmT.v
 theories/Topos/PreAsmQ.v

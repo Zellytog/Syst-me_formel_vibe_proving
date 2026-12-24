@@ -64,13 +64,14 @@ son instance du système libre (`Free/QEFree.v`) en une douzaine ; les
 pré-assemblées (`Models/PreAsm.v`, `Free/PreAsmFree.v`) en deux secondes, et
 PreAsm[E] à morphismes partiels (`Topos/PreAsmP.v`) en trois secondes, et
 PreAsm[E,T] (`Topos/PreAsmT.v`) et PreAsmTot[E] (`Topos/PreAsmQ.v`) en un
-peu plus d'une seconde chacun.
+peu plus d'une seconde chacun. La normalisation forte (`theories/Normalization/`)
+compile en un peu plus de deux secondes au total.
 
 ## Organisation
 
 Le développement est découpé en couches, chacune dans son dossier et
 n'important que les couches inférieures. Les chemins logiques suivent les
-dossiers : `SF.Syntax.Terms`, `SF.Calculus.System`, `SF.Logic.Judgment`, `SF.Functional.Arrow`, `SF.Quantifiers.Order`, `SF.Arithmetic.Arith`, `SF.SetTheory.Sets`, `SF.Extensions.Conservativity`, `SF.Models.Logic`, `SF.HA.Translation`, `SF.Fan.FT`, `SF.VE.Sound`, `SF.Free.Free`, `SF.Topos.PreAsmP`, `SF.Checker.Raw`.
+dossiers : `SF.Syntax.Terms`, `SF.Calculus.System`, `SF.Logic.Judgment`, `SF.Functional.Arrow`, `SF.Quantifiers.Order`, `SF.Arithmetic.Arith`, `SF.SetTheory.Sets`, `SF.Extensions.Conservativity`, `SF.Models.Logic`, `SF.HA.Translation`, `SF.Fan.FT`, `SF.VE.Sound`, `SF.Free.Free`, `SF.Topos.PreAsmP`, `SF.Normalization.SN`, `SF.Checker.Raw`.
 
 ### `theories/Syntax/` : la syntaxe
 
@@ -301,6 +302,24 @@ Le dossier utilise la déduction naturelle pour les évidences de `VE/ND.v`.
 | `PreAsmP.v` | **PreAsm[E] des notes, pour tout cadre** (`PAP`) : objets ceux de `PA` (le cas discret est celui des notes) ; morphismes = **fonctions partielles données par leur graphe** (`pmap` : relation respectueuse, fonctionnelle à ≡ près), **suivies sur le domaine**, et **internement totales** (Tot : E(x) ≤ [x ∈ dom f], appartenance de Leibniz `lmem`) ; égalité = **égalité de Kleene interne** (`pm_eq` : E(x) ≤ ∃y. f(x) ≃ y ∧ g(x) ≃ y, où f(x) ≃ y := ⋁_{(d,w) ∈ f} x =_L d ∧ w =_L y, `rval`) ; logique des valeurs : totalité (`rval_tot`), transport de l'existence (`rval_E`), **unicité interne** (`rval_uniq`), composition (`rval_comp`), couples (`rval_fork`, `leib_pair`) ; deux graphes inclus l'un dans l'autre sont égaux (`pm_eq_incl`) ; composition (Tot se compose par transports de Leibniz), lois de catégorie à ∼ près, homsets propositionnels (`pap_prop_homs`), **objet terminal et produits** avec leur propriété universelle (`PAP_Terminal`, `PAP_Cartesian`) ; **égalisateurs** par restriction, (X, E(x) ∧ ∃y. f(x) ≃ y ∧ g(x) ≃ y) (`pequ`, `pequ_eq`, factorisation `pequ_lift`, `pequ_lift_fac`, unicité `pequ_mono`) ; **exponentielle faible** (`paexpw`) : les fonctions **partielles** Y ⇀ Z (graphes, `pgraph`) avec E(φ) := ∀y. E(y) ⊃ ⋁_{z ∣ φ(y,z)} E(z), évaluation `peval`, curryfication `pcurryw` (la section h(x, ·)), β (`pcurryw_beta`), sans unicité ; **le tripos** (`pap_tripos`) : réindexation f*(q)(x) := ∃y. f(x) ≃ y ∧ q(y) le long des flèches partielles (`preidxP`, hyperdoctrine `pap_hd`), ∀, ∃, égalité de Leibniz et prédicat générique (Φ, ⊤) transférés de `PA` (`pj_reidx`, `reidxP_pj`), Beck–Chevalley prouvé directement (`rval_first`) ; **foncteur de comparaison** `PAJ : PA F → PAP` (identité sur les objets, graphe d'une fonction totale) ; aucune hypothèse sur le cadre, pas même la vacuité de ⊥ |
 | `PreAsmT.v` | **PreAsm[E,T]**, la catégorie 𝒟 des notes lue directement (`PAT`) : mêmes objets ; morphismes = **relations internes** R : X × Y → Φ (respectueuses) **fonctionnelles et totales dans le tripos**, uniformément (`frel` : stricte R(x,y) ≤ E(x) ∧ E'(y), univoque R(x,y) ∧ R(x,y') ≤ y =_L y', totale E(x) ≤ ∃y. R(x,y)) ; égalité = entraînement mutuel, une inclusion suffisant (`fr_le_eq`) ; composition par ∃, identité E(x) ∧ x =_L y ; homsets propositionnels (`pat_prop_homs`) ; **foncteur graphe** `PGr : PAP → PAT` (identité sur les objets, f ↦ E(x) ∧ f(x) ≃ y), **fidèle** (`PGr_faithful`), et plein exactement sous le **choix unique** de PreAsm[E] (`unique_choice`, `PGr_full_iff`) |
 | `PreAsmQ.v` | **PreAsmTot[E]**, la version totale de PreAsm[E] (`PATot`) : objets de `PA`, fonctions **totales** suivies, égalité de Kleene interne f ∼ g ssi E(x) ≤ f x =_L g x (`tot_eq`) ; c'est `PA F` quotientée par ∼ (`PATotJ : PA F → PATot`) ; plongement **fidèle** dans PreAsm[E] (`TotP : PATot → PAP`, `TotP_faithful`) ; **foncteur vers Q[E]** (`TotQ`) : (X, E) ↦ l'objet diagonal x ≈ y := E(x) ∧ x =_L y (`qdiagS`, version setoïde de `QE.qdiag`), f ↦ f, **fidèle** (`TotQ_faithful`) ; pas plein en général (une flèche de Q[E] entre objets diagonaux n'a pas à respecter ≡) |
+
+### `theories/Normalization/` : normalisation forte de la β-réduction
+
+**Théorème** (`strong_normalization`) : dans tout système fonctionnel gradué,
+tout terme est fortement normalisant pour la β-réduction. Les bornes (n,p) et
+la conversion du système n'interviennent pas : les connecteurs,
+quantificateurs et autres symboles sont des constantes sans règle. Hypothèses
+nommées : égalité décidable des sortes, injectivité de lambda et app en leur
+témoin, une vue des symboles qui reconnaît lambda et app, et un **rang** sur
+les sortes qui décroît vers la source et le but de toute flèche (bonne
+fondation de la structure des flèches). Aucun axiome.
+
+| Fichier | Contenu |
+|---|---|
+| `Reduction.v` | **β en un pas** (`red1`, `ared1`, mutuels : la règle app_w(lambda_w(t), u) → t[u/x] pour un même témoin, close par congruence partout, y compris sous les lieurs du métalangage), **SN** inductive ; stabilité par renommage (`red1_ren`) et par substitution **du premier ordre** (`fo` : les variables à arguments vont sur des variables ; c'est le cas du contractum et des renommages), une étape restant une étape (`red1_subst`, `red1_inst1`) ; inversions par « small inversion » (`red1_inv`, `red1_App_inv`, `red1_Lam_inv`, `red1_var_inv`, `red1_sym_inv`) sous l'égalité décidable des sortes (`spec_dec`, `tsym_inj`, sans axiome par `Eqdep_dec`) ; la vue des symboles `fview` (lambda, app, ou autre avec la preuve qu'il n'est ni l'un ni l'autre) ; **réflexion par renommage** : un réduit d'un renommé est le renommé d'un réduit (`red1_ren_refl`), d'où `SN_ren` |
+| `Candidates.v` | **candidats « de Kripke »** (prédicats sur les termes de tout contexte) : RED(s) := SN ∩ ⋂_{w : Arr a b s} { t ∣ ∀ρ, ∀u ∈ RED(a), app_w(tρ, u) ∈ RED(b) }, définie par récursion sur un carburant puis caractérisée par `RED_unfold` (le rang rend la définition bien fondée) ; CR1 (`RED_SN`), stabilité par renommage (`RED_ren`), CR2 (`RED_red`), CR3 (`RED_neutral`, neutre = qui n'est pas une abstraction) ; **termes fortement neutres** (`sneu` : variable ou symbole « autre » appliqués à des arguments SN, puis appliqués par app à des termes SN), réductibles (`sneu_RED`) ; **candidats des spécifications** (`REDs` : un corps est réductible si happ(bρ, A) ∈ RED(s) pour tout renommage et tous arguments réductibles), `REDs_nil` (REDs = RED sur une sorte), `REDs_ren` ; par récurrence sur la profondeur : les variables η-expansées sont réductibles (`REDs_eta`) et les corps réductibles sont SN (`REDs_SN`) |
+| `SN.v` | **lemme d'abstraction** (`RED_App_Lam`, `RED_Lam`, par récurrence sur SN du corps et de l'argument, et CR3) ; composition « appliquer un corps substitué » (`happ_vsubst_tms`) ; **lemme fondamental** (`fundamental` : t[v] ∈ RED pour toute substitution réductible, par récurrence structurelle sur t, la vue distinguant lambda, app et les autres symboles) ; **le théorème** `strong_normalization` |
+| `FreeSN.v` | **normalisation forte du système libre** (`free_strong_normalization`), pour toute signature et tout ordre (n,p), sous la seule hypothèse que l'égalité des sortes de base est décidable : sortes décidables (`srt_dec`), injectivité des constructeurs, vue par filtrage (`free_view`), rang = taille du type (`frk`) |
 
 ### `theories/Checker/` : vers un vérificateur certifié (en cours)
 
@@ -796,6 +815,36 @@ Les quatre instances sont prouvées **sans axiome** (`Print Assumptions`).
   théorème 28 utilise implicitement). Les réalisateurs d'un monde ne
   contiennent que des oracles interprétés dans ce monde.
 
+## Normalisation forte (`Normalization/`)
+
+- **Tait–Girard, en Kripke.** Les candidats sont des prédicats sur les termes
+  de tout contexte, stables par renommage : les corps des arguments vivent
+  dans des contextes étendus, et l'on quantifie sur les renommages dans la
+  définition de RED, ce qui donne la stabilité par renommage sans
+  récurrence.
+- **Pas de stabilité par substitution héréditaire générale.** Une réduction
+  dans un argument substitué peut être copiée ou effacée par la substitution
+  héréditaire : t → t' n'entraîne t[v] → t'[v] que pour des substitutions du
+  premier ordre, et le cas général demanderait une récurrence sur la
+  profondeur des spécifications. On l'évite : seuls le contractum t[u/x] (x
+  sans argument) et les renommages sont utilisés. Pour les têtes neutres
+  (variables, symboles sans règle), on raisonne sur la **SN** des arguments et
+  non sur leur réductibilité (`sneu`) : les réduits d'une tête neutre ne
+  touchent que ses arguments, et une application de tête neutre n'est jamais
+  un redex.
+- **Le rang à la place du point fixe.** RED est définie par récursion sur un
+  rang des sortes, qui décroît vers la source et le but des flèches. Pour le
+  système libre, c'est la taille du type. Une sorte récursive positive
+  (a ≅ s → a, permise par une relation `Arr` quelconque) demanderait de
+  définir RED par un plus petit point fixe à chaque niveau (Mendler) ; ce
+  n'est pas fait.
+- **Inversions sans axiome.** Les inversions de la réduction comparent des
+  symboles de spécifications a priori différentes : l'égalité décidable des
+  sortes donne l'unicité des preuves d'égalité entre spécifications
+  (`Eqdep_dec`). La « small inversion » (`red1_inv`, `ared1_inv`, prédicats
+  calculés sur le terme de départ) évite les équations entre termes à
+  inverser.
+
 ## Résultats principaux
 
 Sur les vecteurs (`Vectors.v`) :
@@ -889,8 +938,12 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   relativement en plus au choix méta ; d'où, par `IZFChoice3.v` et
   `IZFChoice5.v`, des modèles de réalisabilité de IZF + CC et IZF + DC, au
   sens où les axiomes de IZF lus dans L_IZF y sont réalisés), aucun résultat de cohérence ou de
-  normalisation n'est prouvé. En particulier, rien n'est
-  prouvé sur la terminaison des systèmes engendrés.
+  normalisation n'est prouvé, en dehors de la normalisation forte de la
+  β-réduction seule (`Normalization/`). Rien n'est prouvé sur la
+  terminaison des systèmes engendrés par d'autres règles (récurseurs,
+  réécritures) : leur ajout modulaire aux candidats (récurseurs à la
+  Tait, schéma général) reste à faire, de même que le cas des sortes
+  récursives positives.
 - Pour HA, la famille de relativisation D est **définie** sur la signature
   concrète `hsym`, et non prise en paramètre avec ses conditions de clôture
   en hypothèses : le schéma générique (une famille D_s quelconque, close par
