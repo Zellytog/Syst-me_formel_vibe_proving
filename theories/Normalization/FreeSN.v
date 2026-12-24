@@ -1,4 +1,4 @@
-(** * Normalisation forte du système libre
+(** * Normalisation forte et confluence du système libre
 
     Instance du théorème de [SN.v] pour le système libre ([Free/Free.v]),
     à toute signature (sortes de base S, constantes K) et tout ordre
@@ -15,7 +15,7 @@ Import ListNotations.
 From SF.Syntax Require Import Spec Terms.
 From SF.Functional Require Import Arrow Graded.
 From SF.Free Require Import Free.
-From SF.Normalization Require Import Reduction SN.
+From SF.Normalization Require Import Reduction SN Confluence.
 
 Local Notation ι a := (Spec [] a).
 
@@ -94,5 +94,15 @@ Theorem free_strong_normalization {Γ s} (t : Terms.tm fsym Γ s) : SN t.
 Proof.
   exact (strong_normalization srt_dec free_inj_lam free_inj_app free_view frk frk_src frk_tgt t).
 Qed.
+
+(** **Confluence de β dans le système libre**, et unicité des formes
+    normales : deux termes β-convertibles ont la même forme normale. *)
+Theorem free_confluence {Γ s} (t t1 t2 : Terms.tm fsym Γ s) :
+  reds t t1 -> reds t t2 -> exists t3, reds t1 t3 /\ reds t2 t3.
+Proof. exact (confluence srt_dec free_inj_app free_view t t1 t2). Qed.
+
+Theorem free_normal_unique {Γ s} (t u : Terms.tm fsym Γ s) :
+  bconv t u -> normal t -> normal u -> t = u.
+Proof. exact (normal_unique srt_dec free_inj_app free_view t u). Qed.
 
 End FreeSN.

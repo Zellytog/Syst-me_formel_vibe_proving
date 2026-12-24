@@ -64,8 +64,9 @@ son instance du système libre (`Free/QEFree.v`) en une douzaine ; les
 pré-assemblées (`Models/PreAsm.v`, `Free/PreAsmFree.v`) en deux secondes, et
 PreAsm[E] à morphismes partiels (`Topos/PreAsmP.v`) en trois secondes, et
 PreAsm[E,T] (`Topos/PreAsmT.v`) et PreAsmTot[E] (`Topos/PreAsmQ.v`) en un
-peu plus d'une seconde chacun. La normalisation forte (`theories/Normalization/`)
-compile en un peu plus de deux secondes au total.
+peu plus d'une seconde chacun. La normalisation forte et la confluence (`theories/Normalization/`)
+compilent en quatre secondes environ au total, dont moins de deux pour
+`Confluence.v`.
 
 ## Organisation
 
@@ -303,7 +304,7 @@ Le dossier utilise la déduction naturelle pour les évidences de `VE/ND.v`.
 | `PreAsmT.v` | **PreAsm[E,T]**, la catégorie 𝒟 des notes lue directement (`PAT`) : mêmes objets ; morphismes = **relations internes** R : X × Y → Φ (respectueuses) **fonctionnelles et totales dans le tripos**, uniformément (`frel` : stricte R(x,y) ≤ E(x) ∧ E'(y), univoque R(x,y) ∧ R(x,y') ≤ y =_L y', totale E(x) ≤ ∃y. R(x,y)) ; égalité = entraînement mutuel, une inclusion suffisant (`fr_le_eq`) ; composition par ∃, identité E(x) ∧ x =_L y ; homsets propositionnels (`pat_prop_homs`) ; **foncteur graphe** `PGr : PAP → PAT` (identité sur les objets, f ↦ E(x) ∧ f(x) ≃ y), **fidèle** (`PGr_faithful`), et plein exactement sous le **choix unique** de PreAsm[E] (`unique_choice`, `PGr_full_iff`) |
 | `PreAsmQ.v` | **PreAsmTot[E]**, la version totale de PreAsm[E] (`PATot`) : objets de `PA`, fonctions **totales** suivies, égalité de Kleene interne f ∼ g ssi E(x) ≤ f x =_L g x (`tot_eq`) ; c'est `PA F` quotientée par ∼ (`PATotJ : PA F → PATot`) ; plongement **fidèle** dans PreAsm[E] (`TotP : PATot → PAP`, `TotP_faithful`) ; **foncteur vers Q[E]** (`TotQ`) : (X, E) ↦ l'objet diagonal x ≈ y := E(x) ∧ x =_L y (`qdiagS`, version setoïde de `QE.qdiag`), f ↦ f, **fidèle** (`TotQ_faithful`) ; pas plein en général (une flèche de Q[E] entre objets diagonaux n'a pas à respecter ≡) |
 
-### `theories/Normalization/` : normalisation forte de la β-réduction
+### `theories/Normalization/` : normalisation forte et confluence de la β-réduction
 
 **Théorème** (`strong_normalization`) : dans tout système fonctionnel gradué,
 tout terme est fortement normalisant pour la β-réduction. Les bornes (n,p) et
@@ -312,14 +313,18 @@ quantificateurs et autres symboles sont des constantes sans règle. Hypothèses
 nommées : égalité décidable des sortes, injectivité de lambda et app en leur
 témoin, une vue des symboles qui reconnaît lambda et app, et un **rang** sur
 les sortes qui décroît vers la source et le but de toute flèche (bonne
-fondation de la structure des flèches). Aucun axiome.
+fondation de la structure des flèches). **Théorème** (`confluence`) : la
+β-réduction est confluente, sous les mêmes hypothèses sauf le rang
+(et sans l'injectivité de lambda) ; d'où Church–Rosser (`church_rosser`) et
+l'unicité des formes normales (`normal_unique`). Aucun axiome.
 
 | Fichier | Contenu |
 |---|---|
 | `Reduction.v` | **β en un pas** (`red1`, `ared1`, mutuels : la règle app_w(lambda_w(t), u) → t[u/x] pour un même témoin, close par congruence partout, y compris sous les lieurs du métalangage), **SN** inductive ; stabilité par renommage (`red1_ren`) et par substitution **du premier ordre** (`fo` : les variables à arguments vont sur des variables ; c'est le cas du contractum et des renommages), une étape restant une étape (`red1_subst`, `red1_inst1`) ; inversions par « small inversion » (`red1_inv`, `red1_App_inv`, `red1_Lam_inv`, `red1_var_inv`, `red1_sym_inv`) sous l'égalité décidable des sortes (`spec_dec`, `tsym_inj`, sans axiome par `Eqdep_dec`) ; la vue des symboles `fview` (lambda, app, ou autre avec la preuve qu'il n'est ni l'un ni l'autre) ; **réflexion par renommage** : un réduit d'un renommé est le renommé d'un réduit (`red1_ren_refl`), d'où `SN_ren` |
 | `Candidates.v` | **candidats « de Kripke »** (prédicats sur les termes de tout contexte) : RED(s) := SN ∩ ⋂_{w : Arr a b s} { t ∣ ∀ρ, ∀u ∈ RED(a), app_w(tρ, u) ∈ RED(b) }, définie par récursion sur un carburant puis caractérisée par `RED_unfold` (le rang rend la définition bien fondée) ; CR1 (`RED_SN`), stabilité par renommage (`RED_ren`), CR2 (`RED_red`), CR3 (`RED_neutral`, neutre = qui n'est pas une abstraction) ; **termes fortement neutres** (`sneu` : variable ou symbole « autre » appliqués à des arguments SN, puis appliqués par app à des termes SN), réductibles (`sneu_RED`) ; **candidats des spécifications** (`REDs` : un corps est réductible si happ(bρ, A) ∈ RED(s) pour tout renommage et tous arguments réductibles), `REDs_nil` (REDs = RED sur une sorte), `REDs_ren` ; par récurrence sur la profondeur : les variables η-expansées sont réductibles (`REDs_eta`) et les corps réductibles sont SN (`REDs_SN`) |
 | `SN.v` | **lemme d'abstraction** (`RED_App_Lam`, `RED_Lam`, par récurrence sur SN du corps et de l'argument, et CR3) ; composition « appliquer un corps substitué » (`happ_vsubst_tms`) ; **lemme fondamental** (`fundamental` : t[v] ∈ RED pour toute substitution réductible, par récurrence structurelle sur t, la vue distinguant lambda, app et les autres symboles) ; **le théorème** `strong_normalization` |
-| `FreeSN.v` | **normalisation forte du système libre** (`free_strong_normalization`), pour toute signature et tout ordre (n,p), sous la seule hypothèse que l'égalité des sortes de base est décidable : sortes décidables (`srt_dec`), injectivité des constructeurs, vue par filtrage (`free_view`), rang = taille du type (`frk`) |
+| `Confluence.v` | clôture réflexive et transitive `star`, propriété du diamant, lemme de la bande (`strip`, `diamond_star`) ; **réduction parallèle** (`par`, `apar` : un pas réduit en même temps un ensemble quelconque de redex) ; red1 ⊆ par ⊆ red1* (`red1_par`, `par_reds`, `reds_star_par`) ; renommage (`par_ren`) ; **lemme de substitution** `par_subst` : t ⇒ t' et v ⇒ v' composante par composante donnent t[v] ⇒ t'[v'], par récurrence sur la profondeur des composantes non triviales du vecteur (`vpar m`, `Qsub`, `Hhapp` : substituer un corps à une variable appliquée est une nouvelle substitution, par a⃗ ++ id, de profondeur plus petite) ; inversions (`par_inv`, `par_App_inv`, `par_Lam_inv`, `par_sym_inv`) ; **diamant** de la réduction parallèle (`par_diamond`, Tait–Martin-Löf, par récurrence sur le terme et la vue des symboles) ; **confluence** (`confluence`) ; la conversion engendrée par β (`bconv`), **Church–Rosser** (`church_rosser`), **unicité des formes normales** (`normal_unique`) |
+| `FreeSN.v` | **normalisation forte du système libre** (`free_strong_normalization`), pour toute signature et tout ordre (n,p), sous la seule hypothèse que l'égalité des sortes de base est décidable : sortes décidables (`srt_dec`), injectivité des constructeurs, vue par filtrage (`free_view`), rang = taille du type (`frk`) ; **confluence** et unicité des formes normales (`free_confluence`, `free_normal_unique`) |
 
 ### `theories/Checker/` : vers un vérificateur certifié (en cours)
 
@@ -815,7 +820,7 @@ Les quatre instances sont prouvées **sans axiome** (`Print Assumptions`).
   théorème 28 utilise implicitement). Les réalisateurs d'un monde ne
   contiennent que des oracles interprétés dans ce monde.
 
-## Normalisation forte (`Normalization/`)
+## Normalisation forte et confluence (`Normalization/`)
 
 - **Tait–Girard, en Kripke.** Les candidats sont des prédicats sur les termes
   de tout contexte, stables par renommage : les corps des arguments vivent
@@ -844,6 +849,16 @@ Les quatre instances sont prouvées **sans axiome** (`Print Assumptions`).
   (`Eqdep_dec`). La « small inversion » (`red1_inv`, `ared1_inv`, prédicats
   calculés sur le terme de départ) évite les équations entre termes à
   inverser.
+- **La confluence demande la substitution héréditaire générale.**
+  Contrairement à SN, la confluence a besoin de « t ⇒ t' et v ⇒ v'
+  donnent t[v] ⇒ t'[v'] » pour des vecteurs quelconques : au cas d'une
+  variable appliquée x(a⃗), on obtient happ(v(x), a⃗) = v(x)[a⃗, id], une
+  nouvelle substitution. La récurrence porte sur un majorant m des
+  profondeurs des composantes du vecteur qui ne sont pas des η-expansés de
+  variables (celles-ci se traitent par happ(η(y), a⃗) = y(a⃗)) : la
+  nouvelle substitution a⃗ ++ id a ses composantes non triviales de
+  profondeur < depth(σ) ≤ m. La réduction parallèle, plutôt que le
+  lemme de Newman, évite d'avoir à traiter la duplication des redex.
 
 ## Résultats principaux
 
@@ -931,6 +946,12 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   dans le tripos d'un cadre quelconque (avec N ↦ nat et un ordre uniforme,
   il faudrait une évidence qui itère le pas). On le valide en passant par
   la relativisation à D_N (`HA/Model.v`).
+- Normalisation (`Normalization/`) : l'**existence** effective d'une forme
+  normale (une fonction de normalisation) n'est pas énoncée ; elle demande
+  de décider la présence d'un redex, donc de comparer les témoins de `Arr`.
+  Le lien entre `bconv` et la conversion du système β engendré par règles
+  (`Functional/Arrow.v`, `beta_system`) n'est pas encore établi ; il
+  donnerait la décidabilité de la conversion du système libre.
 - En dehors des cohérences obtenues par un modèle (l'arithmétique d'ordre
   (1,1) de l'exemple, HA_ω^{ω,ω} dans `HA/Model.v`, relativement à
   l'imprédicativité de `Prop`, IZFε dans `VE/Sound.v`, relativement en
@@ -938,8 +959,8 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   relativement en plus au choix méta ; d'où, par `IZFChoice3.v` et
   `IZFChoice5.v`, des modèles de réalisabilité de IZF + CC et IZF + DC, au
   sens où les axiomes de IZF lus dans L_IZF y sont réalisés), aucun résultat de cohérence ou de
-  normalisation n'est prouvé, en dehors de la normalisation forte de la
-  β-réduction seule (`Normalization/`). Rien n'est prouvé sur la
+  normalisation n'est prouvé, en dehors de la normalisation forte et de la
+  confluence de la β-réduction seule (`Normalization/`). Rien n'est prouvé sur la
   terminaison des systèmes engendrés par d'autres règles (récurseurs,
   réécritures) : leur ajout modulaire aux candidats (récurseurs à la
   Tait, schéma général) reste à faire, de même que le cas des sortes

@@ -141,6 +141,7 @@ theories/Free/PreAsmFree.v
 theories/Normalization/Reduction.v
 theories/Normalization/Candidates.v
 theories/Normalization/SN.v
+theories/Normalization/Confluence.v
 theories/Normalization/FreeSN.v
 theories/Topos/PreAsmP.v
 theories/Topos/PreAsmT.v
