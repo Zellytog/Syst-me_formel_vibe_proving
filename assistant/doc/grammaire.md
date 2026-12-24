@@ -86,6 +86,9 @@ theory HA on Arith extends T₀      (* extends optionnel *)
 order (2, 1)                       (* n, p ∈ ℕ ∪ {ω} *)
 logic intuitionistic               (* ou classical : ajoute le tiers exclu *)
 
+def add (m n : N) : N := rec{N}(m, k r. succ(r), n)
+def le (m n : N) : O := exists k : N, add(m, k) = n
+
 axiom succ_inj : forall m n : N, succ(m) = succ(n) -> m = n
 
 rule induction (P : [N] -> O) (t : N) :
@@ -94,6 +97,14 @@ rule induction (P : [N] -> O) (t : N) :
   ==> P(t)
 ```
 
+- `def nom{params} (x : spec …) : ty := t where garde` : une **définition
+  de la théorie**, même forme et même sens qu'au § 5 (un symbole et sa
+  conversion δ), mais qui fait partie de la théorie : elle peut apparaître
+  dans les axiomes et les règles, et tous les fichiers `formal` de la
+  théorie la voient. Le corps s'élabore à l'ordre de la théorie. Un symbole
+  défini ne peut pas apparaître dans le membre gauche d'une conversion
+  (`conv` d'une `sig`), seulement dans les membres droits et les règles de
+  déduction.
 - `axiom nom : φ` est une règle sans prémisse.
 - `rule nom{params} (métavariables) : prémisses ==> conclusion`, où une
   prémisse est `[x : ty, …] h₁, …, h_k |- but` (variables propres, hypothèses
@@ -109,7 +120,7 @@ rule induction (P : [N] -> O) (t : N) :
 ```
 formal ArithBase on HA uses F₀      (* uses optionnel *)
 
-def add (m n : N) : N := rec{N}(m, k r. succ(r), n)
+def double (n : N) : N := add(n, n)   (* add : définition de HA *)
 
 theorem zero_add : forall n : N, add(zero, n) = n
 proof
@@ -122,9 +133,14 @@ proof
 qed
 ```
 
-- `def nom (x : ty …) : ty := t` : un nouveau symbole d'arité
-  `[ty, …] -> ty` et la conversion δ `nom(x⃗) ~> t`. Les définitions ne sont
-  pas récursives.
+- `def nom{params} (x : spec …) : ty := t` : une **abréviation**, un nouveau
+  symbole d'arité `[spec, …] -> ty` et la conversion δ `nom(x⃗) ~> t`. Les
+  définitions ne sont pas récursives (graphe des dépendances acyclique).
+  Paramètres de sorte et garde comme pour les symboles (§ 3).
+- *Plus tard (hors PoC)* : `define nom (x : ty …) : ty such that y. φ
+  by π` — une **définition par description** : π prouve
+  ∀x⃗ ∃!y φ(x⃗, y), et l'on ajoute le symbole avec l'axiome φ(x⃗, nom(x⃗)),
+  sans conversion. Réservée aux `formal`, puisqu'elle demande une preuve.
 - `theorem nom{params} (métavariables) : [x : ty, …] h₁, … |- φ`, ou
   simplement `theorem nom : φ`. Un théorème prouvé devient une **règle
   dérivée** du même nom : ses métavariables et ses variables de contexte

@@ -1,8 +1,8 @@
-(* Addition, multiplication, premiers théorèmes. *)
+(* Premiers théorèmes sur l'addition (définie dans la théorie HA). *)
 formal ArithBase on HA
 
-def add (m n : N) : N := rec{N}(m, k r. succ(r), n)
-def mul (m n : N) : N := rec{N}(zero, k r. add(r, m), n)
+(* Une abréviation locale. *)
+def double (n : N) : N := add(n, n)
 
 (* Par conversion seule : ordre minimal (1,1). *)
 theorem add_zero : forall n : N, add(n, zero) = n
@@ -51,4 +51,12 @@ proof
   ex_I{N -> N}[f. forall n : N, f n = succ(n), fun x : N. succ(x)](
     conv forall n : N, succ(n) = succ(n)
     by all_I{N}[n. succ(n) = succ(n)](\n. eq_refl{N}[succ(n)]))
+qed
+
+(* Par conversion seule (δ de double, puis rec). *)
+theorem double_succ : forall n : N, double(succ(n)) = succ(add(succ(n), n))
+proof
+  all_I{N}[n. double(succ(n)) = succ(add(succ(n), n))](
+    \n. conv succ(add(succ(n), n)) = succ(add(succ(n), n))
+        by eq_refl{N}[succ(add(succ(n), n))])
 qed

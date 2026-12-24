@@ -4,6 +4,12 @@ theory HA on Arith
 order (2, 1)
 logic intuitionistic
 
+(* Définitions de la théorie : visibles dans ses axiomes et dans tous ses
+   fichiers formal. *)
+def add (m n : N) : N := rec{N}(m, k r. succ(r), n)
+def mul (m n : N) : N := rec{N}(zero, k r. add(r, m), n)
+def le (m n : N) : O := exists k : N, add(m, k) = n
+
 axiom succ_neq_zero : forall n : N, ~ (succ(n) = zero)
 axiom succ_inj : forall m n : N, succ(m) = succ(n) -> m = n
 
