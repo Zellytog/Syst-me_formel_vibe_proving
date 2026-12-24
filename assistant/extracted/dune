@@ -1,0 +1,4 @@
+; Code extrait de theories/Assistant/Extract.v (ne pas modifier à la main).
+(library
+ (name sfkernel)
+ (flags (:standard -w -a)))

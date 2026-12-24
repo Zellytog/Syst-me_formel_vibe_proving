@@ -67,8 +67,11 @@ PreAsm[E,T] (`Topos/PreAsmT.v`) et PreAsmTot[E] (`Topos/PreAsmQ.v`) en un
 peu plus d'une seconde chacun. La normalisation forte et la confluence (`theories/Normalization/`)
 compilent en quatre secondes environ au total, dont moins de deux pour
 `Confluence.v`. Le noyau de l'assistant (`theories/Assistant/`) compile en
-un peu plus de trois secondes, dont moins de deux pour les exemples
-vérifiés par `vm_compute`.
+sept secondes environ, dont trois pour les exemples vérifiés par
+`vm_compute` ; `Extract.v` y écrit le noyau extrait
+(`assistant/extracted/kernel.ml`). Les mesures de la phase 4
+(`assistant/bench/run.sh`) prennent environ deux minutes, dont l'essentiel
+pour `vm_compute` sur les plus grandes instances.
 
 ## Organisation
 
@@ -357,13 +360,17 @@ fichiers sources (`.sig`, `.theory`, `.formal`) sont décrits dans
 `assistant/doc/grammaire.md`, et le corpus d'acceptation (arithmétique HA et
 PA à l'ordre (2,1)) est dans `assistant/corpus/`. Le compilateur n'émettra
 que des **données** (des tables) ; tout ce qui demande une preuve est ici,
-une fois pour toutes.
+une fois pour toutes. Le vérificateur est extrait en OCaml
+(`assistant/extracted/`, bibliothèque dune `sfkernel`) ; les mesures sont
+dans `assistant/bench/` (`run.sh`).
 
 | Fichier | Contenu |
 |---|---|
 | `TableSig.v` | **signatures par tables** : sortes nommées (`fty string`), gabarits de sortes à variables (`sexp`) et de spécifications (`sspec`), gardes (`gQuant`, `gData`) ; une table de déclarations (nom, nombre de paramètres de sorte, gardes, gabarit) donne les constantes du **système libre** à l'ordre (n,p) (`kspec`, `K`, `Sym`), avec troncature automatique ; **symboles bruts** = symboles intrinsèques (`RSym := {σ & Sym σ}`), égalité décidable par une clé concrète injective (`key_of`, `key_inj`, `rsym_eq_dec`) ; **égalité des sortes transparente** (`sdec`, avec une unicité des preuves de `b = true` écrite à la main, `uip_true`) pour que `vm_compute` réduise les transports ; gabarits de symboles et de termes (`tsym`, `inst_rtm`), **gabarits de règles** paramétrés par des sortes (`rtemplate`, `inst_rule`) et leur recherche par nom (`rule_of`) ; **gabarits de conversions** (`ctemplate`, `crule_of`) et de certificats (`inst_cert`) ; β pour toute flèche (`beta_conv`) ; **prélude logique** (déduction naturelle intuitionniste d'ordre (n,p), tiers exclu en option) ; normalisation forte et confluence de β pour tout système par table (`table_strong_normalization`, `table_confluence`) |
-| `Kernel.v` | **le noyau** : une théorie est donnée par trois tables (constantes, conversions, règles) ; son système de calcul est engendré par les conversions (`KC`), ses certificats sont ceux de `Checker/Conv.v` (`kcert_check`, `kcert_sound`) ; les **définitions δ** (d'une `theory` comme d'un `formal`) ne sont que des entrées de ces tables ; instanciation des jugements, preuves et certificats gabarits par des sortes (`inst_proof`, noms de règles gabarits `tname`) ; **règles dérivées** (`dtemplate` : un théorème Θ ∣ H ⊢ G, éventuellement paramétré par des sortes, avec sa preuve) : une règle dérivée n'est disponible, à une instance de sortes, que si sa preuve instanciée est acceptée avec les règles plus anciennes (`derived_inst`, `rules_of`) ; elle est alors admissible et s'élimine (`fam_step`, `fam_base`) ; vérificateur `kcheck`, énoncé des théorèmes `kprovable` (« le jugement s'élabore et il est dérivable dans la théorie de base »), correction `kcheck_sound` |
-| `Examples.v` | HA à l'ordre (2,1) écrit à la main comme le compilateur le produira : table `Arith` (zéro, successeur, `rec{s}` aux sortes de données), définitions de la théorie (`add`, `mul`, `le` et leurs δ), règles HA (prélude, axiomes, récurrence) ; conversions β, `rec_zero`, `rec_succ` ; théorèmes vérifiés par `vm_compute` (∀n. n = n directement et par récurrence, succ(0) = 0 ⇒ ⊥, et par conversion : un β-redex, un pas de rec, une chaîne de deux pas sous succ, le(0, 0)) ; le fichier `arith_base.formal` : une abréviation `double`, ∀n. add(0, n) = n par récurrence (δ et rec dans les certificats), les règles dérivées `zero_add`, `succ_cong` et `eq_sym{s}` (utilisée aux sortes N et N → N) ; rejets (preuve fausse, ∀ sur N → O, de bord à l'ordre (2,1), certificat faux, `eq_sym` à N → O, règle dérivée à preuve fausse, règle qui utilise une règle plus récente) |
+| `Kernel.v` | **le noyau** : une théorie est donnée par trois tables (constantes, conversions, règles) ; son système de calcul est engendré par les conversions (`KC`), ses certificats sont ceux de `Checker/Conv.v` (`kcert_check`, `kcert_sound`) ; les **définitions δ** (d'une `theory` comme d'un `formal`) ne sont que des entrées de ces tables ; instanciation des jugements, preuves et certificats gabarits par des sortes (`inst_proof`, noms de règles gabarits `tname`) ; **règles dérivées** (`dtemplate` : un théorème Θ ∣ H ⊢ G, éventuellement paramétré par des sortes, avec sa preuve), de deux sortes (`dentry`) : `dlazy`, disponible à une instance de sortes seulement si sa preuve instanciée est acceptée avec les règles plus anciennes, revérifiée à chaque usage (`derived_inst`) ; `dchecked`, sans paramètre de sorte, **vérifiée une fois pour toutes** : la table porte une preuve de validité (`valid`, calculable par `valid_b`) et le noyau l'utilise sans revérifier (`checked_inst`) ; une règle dérivée acceptée est admissible et s'élimine (`fam_step`, `fam_base`) ; vérificateur `kcheck`, énoncé des théorèmes `kprovable` (« le jugement s'élabore et il est dérivable dans la théorie de base »), correction `kcheck_sound` (pour une table valide) |
+| `Examples.v` | HA à l'ordre (2,1) écrit à la main comme le compilateur le produira : table `Arith` (zéro, successeur, `rec{s}` aux sortes de données), définitions de la théorie (`add`, `mul`, `le` et leurs δ), règles HA (prélude, axiomes, récurrence) ; conversions β, `rec_zero`, `rec_succ` ; théorèmes vérifiés par `vm_compute` (∀n. n = n directement et par récurrence, succ(0) = 0 ⇒ ⊥, et par conversion : un β-redex, un pas de rec, une chaîne de deux pas sous succ, le(0, 0)) ; le fichier `arith_base.formal` : une abréviation `double`, ∀n. add(0, n) = n par récurrence (δ et rec dans les certificats), les règles dérivées `zero_add`, `succ_cong` et `eq_sym{s}` (utilisée aux sortes N et N → N) ; rejets (preuve fausse, ∀ sur N → O, de bord à l'ordre (2,1), certificat faux, `eq_sym` à N → O, règle dérivée à preuve fausse, règle qui utilise une règle plus récente) ; `zero_add` et `succ_cong` sont vérifiées une fois (`ab_valid`), `eq_sym{s}` à chaque usage |
+| `Bench.v` | familles de preuves pour les mesures (phase 4) : n conjonctions de ⊤ ; add(0, succⁿ(0)) = succⁿ(0) par un certificat de n + 2 pas ; une chaîne de k règles dérivées dont chacune applique deux fois la précédente (coût 2ᵏ si elles sont revérifiées à chaque usage, linéaire si elles sont vérifiées une fois : `chain_16`) |
+| `Extract.v` | **extraction** en OCaml du vérificateur (`kcheck`, `rules_of`, `valid_b`…), du corpus et des familles de `Bench.v`, vers `assistant/extracted/kernel.ml` (chaînes natives d'OCaml, entiers et booléens d'OCaml ; les preuves disparaissent) |
 
 ## Choix de conception
 
@@ -964,12 +971,17 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   dans le tripos d'un cadre quelconque (avec N ↦ nat et un ordre uniforme,
   il faudrait une évidence qui itère le pas). On le valide en passant par
   la relativisation à D_N (`HA/Model.v`).
-- Assistant (`Assistant/`) : pas encore d'extraction ni de front-end
-  (phases 4 à 8 de la feuille de route). Une règle dérivée est revérifiée à
-  chaque utilisation (à l'instance de sortes utilisée), ce qui rend le coût
-  d'une preuve proportionnel à la profondeur des chaînes de règles
-  dérivées ; un cache des instances monomorphes vérifiées une fois reste à
-  faire. Les contraintes des définitions δ (acyclicité, pas de symbole
+- Assistant (`Assistant/`) : pas encore de front-end (phases 5 à 8 de la
+  feuille de route). Une règle dérivée paramétrée par des sortes est
+  revérifiée à chaque utilisation : le coût est exponentiel en la
+  profondeur des chaînes de telles règles (les règles sans paramètre de
+  sorte sont vérifiées une fois). Les preuves portent les instances
+  complètes des règles (vecteurs de formules), et les certificats les
+  termes intermédiaires : leur taille, donc le temps de vérification, est
+  quadratique pour des formules imbriquées ou des calculs longs (pas de
+  partage). `vm_compute` est de 7 à 70 fois plus lent que le vérificateur
+  extrait, et `Qed` refait le calcul ; `native_compute` n'est pas
+  disponible dans l'installation testée. Les contraintes des définitions δ (acyclicité, pas de symbole
   défini dans un membre gauche de conversion) sont à la charge du
   front-end : elles ne servent pas à la correction. La conservativité des
   définitions δ (dépliage, `Extensions/Same.v`) n'est pas certifiée. Le

@@ -58,9 +58,25 @@ Record dtemplate : Type := {
   dt_proof : tproof
 }.
 
+(** Une entrée de la table des règles dérivées :
+
+    - [dlazy d] : la preuve est revérifiée à chaque usage, à l'instance de
+      sortes utilisée (règles paramétrées par des sortes) ;
+    - [dchecked d] : une règle sans paramètre de sorte, **vérifiée une fois
+      pour toutes** ; la table porte alors une preuve ([valid]) que sa
+      vérification réussit, et le noyau l'utilise sans revérifier. *)
+Inductive dentry : Type :=
+| dlazy (d : dtemplate)
+| dchecked (d : dtemplate).
+
+Coercion dlazy : dtemplate >-> dentry.
+
+Definition dentry_t (e : dentry) : dtemplate :=
+  match e with dlazy d | dchecked d => d end.
+
 (** Les règles dérivées, **la plus récente en tête** : chacune peut utiliser
     celles qui la suivent dans la liste. *)
-Definition dtable : Type := list dtemplate.
+Definition dtable : Type := list dentry.
 
 Section Kernel.
 
@@ -142,55 +158,121 @@ Proof.
            (renc_sym n p hO tbl) KC PO kcert kcert_check kcert_sound rname ro).
 Qed.
 
+(** Les données d'une instance de règle dérivée aux sortes [ps] : son
+    contexte, ses hypothèses, sa conclusion et sa preuve instanciés. *)
+Definition derived_parts (d : dtemplate) (ps : list bty) :
+  option (ctx srt * list (rtm RSym) * rtm RSym * rproof) :=
+  if Nat.eqb (List.length ps) (dt_arity d) && forallb (guard_ok n p ps) (dt_guards d) then
+    match inst_specs n p ps (dt_ctx d), inst_rtms n p hO tbl ps (dt_hyps d),
+          inst_rtm n p hO tbl ps (dt_concl d), inst_proof ps (dt_proof d) with
+    | Some Γ, Some H, Some G, Some π => Some (Γ, H, G, π)
+    | _, _, _, _ => None
+    end
+  else None.
+
 (** Instance d'une règle dérivée aux sortes [ps] : la règle du théorème,
     si sa preuve instanciée est acceptée avec les règles [ro]. *)
 Definition derived_inst (ro : rname -> option rrule) (d : dtemplate) (ps : list bty) :
   option rrule :=
-  if Nat.eqb (List.length ps) (dt_arity d) && forallb (guard_ok n p ps) (dt_guards d) then
-    match inst_specs n p ps (dt_ctx d), inst_rtms n p hO tbl ps (dt_hyps d),
-          inst_rtm n p hO tbl ps (dt_concl d), inst_proof ps (dt_proof d) with
-    | Some Γ, Some H, Some G, Some π =>
-        if check_with ro Γ H G π then Some (thm_rrule Γ H G) else None
-    | _, _, _, _ => None
-    end
-  else None.
+  match derived_parts d ps with
+  | Some (Γ, H, G, π) => if check_with ro Γ H G π then Some (thm_rrule Γ H G) else None
+  | None => None
+  end.
+
+(** Instance d'une règle vérifiée une fois pour toutes : sans paramètre de
+    sorte, et sans revérifier la preuve. *)
+Definition checked_inst (d : dtemplate) (ps : list bty) : option rrule :=
+  match ps with
+  | [] => match derived_parts d [] with
+          | Some (Γ, H, G, _) => Some (thm_rrule Γ H G)
+          | None => None
+          end
+  | _ => None
+  end.
+
+(** La vérification d'une règle « vérifiée une fois » avec les règles [ro]. *)
+Definition entry_ok (ro : rname -> option rrule) (d : dtemplate) : bool :=
+  match derived_inst ro d [] with Some _ => true | None => false end.
 
 (** Les règles de la théorie augmentée des règles dérivées [ds]. *)
 Fixpoint rules_of (ds : dtable) : rname -> option rrule :=
   match ds with
   | [] => rule_of n p hO tbl rt
-  | d :: ds' => fun x =>
-      if String.eqb (fst x) (dt_name d) then derived_inst (rules_of ds') d (snd x)
+  | e :: ds' => fun x =>
+      if String.eqb (fst x) (dt_name (dentry_t e)) then
+        match e with
+        | dlazy d => derived_inst (rules_of ds') d (snd x)
+        | dchecked d => checked_inst d (snd x)
+        end
       else rules_of ds' x
   end.
 
-(** Une règle dérivée acceptée est admissible : on l'élimine. *)
-Lemma fam_step d ds Γ Ξ φ :
-  deriv KC PO (Fam (rules_of (d :: ds))) Γ Ξ φ -> deriv KC PO (Fam (rules_of ds)) Γ Ξ φ.
+(** La table est valide si chaque règle « vérifiée une fois » l'a été,
+    avec les règles plus anciennes. *)
+Fixpoint valid (ds : dtable) : Prop :=
+  match ds with
+  | [] => True
+  | dlazy _ :: ds' => valid ds'
+  | dchecked d :: ds' => entry_ok (rules_of ds') d = true /\ valid ds'
+  end.
+
+(** La validité, calculée : à établir par [vm_compute] dans les fichiers
+    générés (en une fois, ou entrée par entrée avec [valid]). *)
+Fixpoint valid_b (ds : dtable) : bool :=
+  match ds with
+  | [] => true
+  | dlazy _ :: ds' => valid_b ds'
+  | dchecked d :: ds' => entry_ok (rules_of ds') d && valid_b ds'
+  end.
+
+Lemma valid_b_valid ds : valid_b ds = true -> valid ds.
 Proof.
-  apply (deriv_admissible PO KC KC); [intros ? ? ? ? h; exact h|].
+  induction ds as [|[d|d] ds IH]; cbn; [auto|auto|].
+  intros H. apply andb_prop in H as [H1 H2]. auto.
+Qed.
+
+(** Une instance dont la preuve est acceptée donne une règle admissible. *)
+Lemma parts_admissible ro d ps Γ0 H G π dr :
+  derived_parts d ps = Some (Γ0, H, G, π) -> check_with ro Γ0 H G π = true ->
+  elab_rule Sym (sdec n p) RSym (rspec n p hO tbl) (rsym_of n p hO tbl) PO (thm_rrule Γ0 H G) = Some dr ->
+  admissible PO KC (Fam ro) dr.
+Proof.
+  intros _ Ec Er.
+  apply check_with_sound in Ec as [H' [G' [EH [EG D]]]].
+  rewrite (elab_rule_thm Sym (sdec n p) RSym (rspec n p hO tbl) (rsym_of n p hO tbl) PO
+             Γ0 H G H' G' EH EG) in Er.
+  injection Er as <-. apply thm_rule_admissible, D.
+Qed.
+
+(** Une règle dérivée acceptée est admissible : on l'élimine. *)
+Lemma fam_step e ds Γ Ξ φ : valid (e :: ds) ->
+  deriv KC PO (Fam (rules_of (e :: ds))) Γ Ξ φ -> deriv KC PO (Fam (rules_of ds)) Γ Ξ φ.
+Proof.
+  intros Hv. apply (deriv_admissible PO KC KC); [intros ? ? ? ? h; exact h|].
   intros [dr [x [r [Ex Er]]]]. unfold Fam at 2, Rfam; cbn [proj1_sig].
-  cbn [rules_of] in Ex. destruct (String.eqb (fst x) (dt_name d)).
-  - unfold derived_inst in Ex.
-    destruct (_ && _); [|discriminate].
-    destruct (inst_specs n p (snd x) (dt_ctx d)) as [Γ0|]; [|discriminate].
-    destruct (inst_rtms n p hO tbl (snd x) (dt_hyps d)) as [H|]; [|discriminate].
-    destruct (inst_rtm n p hO tbl (snd x) (dt_concl d)) as [G|]; [|discriminate].
-    destruct (inst_proof (snd x) (dt_proof d)) as [π|]; [|discriminate].
-    destruct (check_with (rules_of ds) Γ0 H G π) eqn:Ec; [|discriminate].
-    injection Ex as <-.
-    apply check_with_sound in Ec as [H' [G' [EH [EG D]]]].
-    rewrite (elab_rule_thm Sym (sdec n p) RSym (rspec n p hO tbl) (rsym_of n p hO tbl) PO
-               Γ0 H G H' G' EH EG) in Er.
-    injection Er as <-. apply thm_rule_admissible, D.
+  cbn [rules_of] in Ex. destruct (String.eqb (fst x) (dt_name (dentry_t e))).
+  - destruct e as [d|d].
+    + unfold derived_inst in Ex.
+      destruct (derived_parts d (snd x)) as [[[[Γ0 H] G] π]|] eqn:Ep; [|discriminate].
+      destruct (check_with (rules_of ds) Γ0 H G π) eqn:Ec; [|discriminate].
+      injection Ex as <-. exact (parts_admissible _ _ _ _ _ _ _ _ Ep Ec Er).
+    + destruct Hv as [Hok _]. unfold entry_ok, derived_inst in Hok.
+      unfold checked_inst in Ex. destruct (snd x) as [|? ?]; [|discriminate].
+      destruct (derived_parts d []) as [[[[Γ0 H] G] π]|] eqn:Ep; [|discriminate].
+      destruct (check_with (rules_of ds) Γ0 H G π) eqn:Ec; [|discriminate].
+      injection Ex as <-. exact (parts_admissible _ _ _ _ _ _ _ _ Ep Ec Er).
   - exact (admissible_rule PO KC (Fam (rules_of ds))
              (exist _ dr (ex_intro _ x (ex_intro _ r (conj Ex Er))))).
 Qed.
 
-Lemma fam_base ds Γ Ξ φ : deriv KC PO (Fam (rules_of ds)) Γ Ξ φ -> deriv KC PO KR Γ Ξ φ.
+Lemma valid_tail e ds : valid (e :: ds) -> valid ds.
+Proof. destruct e; cbn; [auto | intros [_ H]; exact H]. Qed.
+
+Lemma fam_base ds Γ Ξ φ : valid ds ->
+  deriv KC PO (Fam (rules_of ds)) Γ Ξ φ -> deriv KC PO KR Γ Ξ φ.
 Proof.
-  revert Γ Ξ φ; induction ds as [|d ds IH]; intros Γ Ξ φ D; [exact D|].
-  apply IH, (fam_step d ds), D.
+  revert Γ Ξ φ; induction ds as [|e ds IH]; intros Γ Ξ φ Hv D; [exact D|].
+  apply (IH _ _ _ (valid_tail e ds Hv)), (fam_step e ds _ _ _ Hv), D.
 Qed.
 
 (** Le jugement (gabarit) Γ | Ξ ⊢ φ est dérivable dans la théorie. *)
@@ -211,14 +293,14 @@ Definition kcheck (ds : dtable) (Γ : ctx srt) (Ξ : list (rtm tsym)) (φ : rtm 
   | _, _, _ => false
   end.
 
-Theorem kcheck_sound ds Γ Ξ φ π : kcheck ds Γ Ξ φ π = true -> kprovable Γ Ξ φ.
+Theorem kcheck_sound ds (Hv : valid ds) Γ Ξ φ π : kcheck ds Γ Ξ φ π = true -> kprovable Γ Ξ φ.
 Proof.
   unfold kcheck, kprovable.
   destruct (inst_rtms n p hO tbl [] Ξ) as [Ξr|]; [|discriminate].
   destruct (inst_rtm n p hO tbl [] φ) as [φr|]; [|discriminate].
   destruct (inst_proof [] π) as [πr|]; [|discriminate].
   intros H. apply check_with_sound in H as [Ξ' [φ' [E1 [E2 D]]]].
-  rewrite E1, E2. exact (fam_base ds _ _ _ D).
+  rewrite E1, E2. exact (fam_base ds _ _ _ Hv D).
 Qed.
 
 End Kernel.

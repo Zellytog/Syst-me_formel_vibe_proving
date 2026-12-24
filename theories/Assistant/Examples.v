@@ -126,7 +126,7 @@ Definition refl_proof : TP :=
     (pcons (prule (R "eq_refl" [N]) (rcons (v 0) rnil) pnil) pnil).
 
 Theorem refl_all : HA_provable [] [] refl_stmt.
-Proof. apply (kcheck_sound n2 p1 hO21 ha_table ha_convs ha_rules []) with (π := refl_proof). vm_compute. reflexivity. Qed.
+Proof. apply (kcheck_sound n2 p1 hO21 ha_table ha_convs ha_rules [] I) with (π := refl_proof). vm_compute. reflexivity. Qed.
 
 (** La même par récurrence : P(k) := k = k. *)
 Definition ind_proof : TP :=
@@ -139,7 +139,7 @@ Definition ind_proof : TP :=
      pnil).
 
 Theorem refl_all_ind : HA_provable [] [] refl_stmt.
-Proof. apply (kcheck_sound n2 p1 hO21 ha_table ha_convs ha_rules []) with (π := ind_proof). vm_compute. reflexivity. Qed.
+Proof. apply (kcheck_sound n2 p1 hO21 ha_table ha_convs ha_rules [] I) with (π := ind_proof). vm_compute. reflexivity. Qed.
 
 (** ⊢ succ(0) = 0 ⇒ ⊥, par l'axiome et ∀E. *)
 Definition sz_stmt : rtm tsym := timp (teq N (tsucc tzero) tzero) tbot.
@@ -149,7 +149,7 @@ Definition sz_proof : TP :=
     (pcons (prule (R "succ_neq_zero" []) rnil pnil) pnil).
 
 Theorem succ_zero_neq : HA_provable [] [] sz_stmt.
-Proof. apply (kcheck_sound n2 p1 hO21 ha_table ha_convs ha_rules []) with (π := sz_proof). vm_compute. reflexivity. Qed.
+Proof. apply (kcheck_sound n2 p1 hO21 ha_table ha_convs ha_rules [] I) with (π := sz_proof). vm_compute. reflexivity. Qed.
 
 (** ** Preuves par conversion *)
 
@@ -165,7 +165,7 @@ Definition beta_proof : TP :=
         (prule (R "eq_refl" [N]) (rcons (tsucc tzero) rnil) pnil).
 
 Theorem beta_example : HA_provable [] [] beta_stmt.
-Proof. apply (kcheck_sound n2 p1 hO21 ha_table ha_convs ha_rules []) with (π := beta_proof). vm_compute. reflexivity. Qed.
+Proof. apply (kcheck_sound n2 p1 hO21 ha_table ha_convs ha_rules [] I) with (π := beta_proof). vm_compute. reflexivity. Qed.
 
 (** Un pas de rec : ⊢ rec{N}(0, n r. succ(r), 0) = 0. *)
 Definition st_succ : rtm tsym := tsucc (v 1).     (* n r. succ(r) *)
@@ -177,7 +177,7 @@ Definition rz_proof : TP :=
         (prule (R "eq_refl" [N]) (rcons tzero rnil) pnil).
 
 Theorem rec_zero_example : HA_provable [] [] rz_stmt.
-Proof. apply (kcheck_sound n2 p1 hO21 ha_table ha_convs ha_rules []) with (π := rz_proof). vm_compute. reflexivity. Qed.
+Proof. apply (kcheck_sound n2 p1 hO21 ha_table ha_convs ha_rules [] I) with (π := rz_proof). vm_compute. reflexivity. Qed.
 
 (** Deux pas : ⊢ rec{N}(0, n r. succ(r), succ(0)) = succ(0), par
     rec_succ puis rec_zero sous succ (transitivité par le terme
@@ -196,7 +196,7 @@ Definition rs_proof : TP :=
         (prule (R "eq_refl" [N]) (rcons (tsucc tzero) rnil) pnil).
 
 Theorem rec_succ_example : HA_provable [] [] rs_stmt.
-Proof. apply (kcheck_sound n2 p1 hO21 ha_table ha_convs ha_rules []) with (π := rs_proof). vm_compute. reflexivity. Qed.
+Proof. apply (kcheck_sound n2 p1 hO21 ha_table ha_convs ha_rules [] I) with (π := rs_proof). vm_compute. reflexivity. Qed.
 
 (** ** Rejets *)
 
@@ -253,7 +253,7 @@ Definition le00_proof : TP :=
         pnil)).
 
 Theorem le_zero_zero : HA_provable [] [] (tle tzero tzero).
-Proof. apply (kcheck_sound n2 p1 hO21 ha_table ha_convs ha_rules []) with (π := le00_proof). vm_compute. reflexivity. Qed.
+Proof. apply (kcheck_sound n2 p1 hO21 ha_table ha_convs ha_rules [] I) with (π := le00_proof). vm_compute. reflexivity. Qed.
 
 (** *** Une abréviation de [formal] : ⊢ double(0) = 0 *)
 
@@ -265,7 +265,7 @@ Definition double0_proof : TP :=
     (teq N tzero tzero) (prule (R "eq_refl" [N]) (rcons tzero rnil) pnil).
 
 Theorem double_zero : AB_provable [] [] (teq N (tdouble tzero) tzero).
-Proof. apply (kcheck_sound n2 p1 hO21 ab_table ab_convs ha_rules []) with (π := double0_proof). vm_compute. reflexivity. Qed.
+Proof. apply (kcheck_sound n2 p1 hO21 ab_table ab_convs ha_rules [] I) with (π := double0_proof). vm_compute. reflexivity. Qed.
 
 (** *** ⊢ ∀n. add(0, n) = n, par récurrence *)
 
@@ -301,7 +301,7 @@ Definition za_proof : TP :=
      pnil).
 
 Theorem zero_add : AB_provable [] [] za_stmt.
-Proof. apply (kcheck_sound n2 p1 hO21 ab_table ab_convs ha_rules []) with (π := za_proof). vm_compute. reflexivity. Qed.
+Proof. apply (kcheck_sound n2 p1 hO21 ab_table ab_convs ha_rules [] I) with (π := za_proof). vm_compute. reflexivity. Qed.
 
 (** *** Règles dérivées *)
 
@@ -331,7 +331,13 @@ Definition d_eq_sym : dtemplate :=
          (rcons (teq (sV 0) (v 0) (v 1)) (rcons (v 0) (rcons (v 1) rnil)))
          (pcons (pax 0) (pcons (prule (R "eq_refl" [sV 0]) (rcons (v 0) rnil) pnil) pnil)) |}.
 
-Definition ab_derived : dtable := [d_eq_sym; d_succ_cong; d_zero_add].
+(** zero_add et succ_cong, sans paramètre de sorte, sont vérifiées une
+    fois pour toutes ([dchecked], validité [ab_valid]) ; eq_sym{s} est
+    revérifiée à chaque sorte où elle sert ([dlazy]). *)
+Definition ab_derived : dtable := [dlazy d_eq_sym; dchecked d_succ_cong; dchecked d_zero_add].
+
+Lemma ab_valid : valid n2 p1 hO21 ab_table ab_convs ha_rules ab_derived.
+Proof. cbn [valid]. split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|exact I]. Qed.
 
 Definition ab_check := kcheck n2 p1 hO21 ab_table ab_convs ha_rules ab_derived.
 
@@ -348,7 +354,7 @@ Definition sza_proof : TP :=
      pnil).
 
 Theorem succ_zero_add : AB_provable [] [] sza_stmt.
-Proof. apply (kcheck_sound n2 p1 hO21 ab_table ab_convs ha_rules ab_derived) with (π := sza_proof). vm_compute. reflexivity. Qed.
+Proof. apply (kcheck_sound n2 p1 hO21 ab_table ab_convs ha_rules ab_derived ab_valid) with (π := sza_proof). vm_compute. reflexivity. Qed.
 
 (** ⊢ ∀n. 0 = n ⇒ n = 0 : eq_sym à la sorte N. *)
 Definition zs_stmt : rtm tsym := tall N (timp (teq N tzero (v 0)) (teq N (v 0) tzero)).
@@ -360,7 +366,7 @@ Definition zs_proof : TP :=
      pnil).
 
 Theorem zero_eq_sym : AB_provable [] [] zs_stmt.
-Proof. apply (kcheck_sound n2 p1 hO21 ab_table ab_convs ha_rules ab_derived) with (π := zs_proof). vm_compute. reflexivity. Qed.
+Proof. apply (kcheck_sound n2 p1 hO21 ab_table ab_convs ha_rules ab_derived ab_valid) with (π := zs_proof). vm_compute. reflexivity. Qed.
 
 (** La même à la sorte N → N (quantifiable à l'ordre (2,1)) : f = g ⇒ g = f. *)
 Definition NtoN : sexp := sArr N N.
@@ -378,7 +384,7 @@ Definition fs_proof : TP :=
      pnil).
 
 Theorem fun_eq_sym : AB_provable [] [] fs_stmt.
-Proof. apply (kcheck_sound n2 p1 hO21 ab_table ab_convs ha_rules ab_derived) with (π := fs_proof). vm_compute. reflexivity. Qed.
+Proof. apply (kcheck_sound n2 p1 hO21 ab_table ab_convs ha_rules ab_derived ab_valid) with (π := fs_proof). vm_compute. reflexivity. Qed.
 
 (** *** Rejets *)
 
@@ -387,7 +393,7 @@ Definition ab_ro (ds : dtable) := rules_of n2 p1 hO21 ab_table ab_convs ha_rules
 (** eq_sym à la sorte N → O : l'égalité n'y existe pas (N → O est de bord
     à l'ordre (2,1)), l'instance de la règle n'existe pas. *)
 Example reject_derived_order :
-  derived_inst n2 p1 hO21 ab_table ab_convs (ab_ro [d_succ_cong; d_zero_add]) d_eq_sym
+  derived_inst n2 p1 hO21 ab_table ab_convs (ab_ro [dlazy d_succ_cong; dlazy d_zero_add]) d_eq_sym
     [tarr (tbase "N") tO] = None.
 Proof. vm_compute. reflexivity. Qed.
 
@@ -403,7 +409,7 @@ Example reject_bad_rule : derived_inst n2 p1 hO21 ab_table ab_convs (ab_ro []) d
 Proof. vm_compute. reflexivity. Qed.
 
 Example reject_bad_use :
-  kcheck n2 p1 hO21 ab_table ab_convs ha_rules [d_bad] [] []
+  kcheck n2 p1 hO21 ab_table ab_convs ha_rules [dlazy d_bad] [] []
     (timp (teq N tzero tzero) (teq N tzero (tsucc tzero)))
     (prule (R "imp_I" []) (rcons (teq N tzero tzero) (rcons (teq N tzero (tsucc tzero)) rnil))
        (pcons (prule (R "bad" []) (rcons tzero (rcons tzero rnil)) (pcons (pax 0) pnil)) pnil)) = false.
@@ -420,7 +426,7 @@ Example reject_forward : derived_inst n2 p1 hO21 ab_table ab_convs (ab_ro []) d_
 Proof. vm_compute. reflexivity. Qed.
 
 Example accept_backward :
-  match derived_inst n2 p1 hO21 ab_table ab_convs (ab_ro [d_eq_sym]) d_fwd [] with
+  match derived_inst n2 p1 hO21 ab_table ab_convs (ab_ro [dlazy d_eq_sym]) d_fwd [] with
   | Some _ => true | None => false end = true.
 Proof. vm_compute. reflexivity. Qed.
 
