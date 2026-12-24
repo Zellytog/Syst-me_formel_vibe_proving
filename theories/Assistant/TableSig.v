@@ -31,7 +31,7 @@ From SF.Syntax Require Import Spec Terms.
 From SF.Functional Require Import Graded.
 From SF.Free Require Import Free.
 From SF.Normalization Require Import Reduction FreeSN Confluence.
-From SF.Checker Require Import Raw Check.
+From SF.Checker Require Import Raw Check Conv.
 
 Local Open Scope string_scope.
 
@@ -460,6 +460,56 @@ Definition rule_of (rt : rtable) (x : rname) : option (rrule srt RSym) :=
   | None => None
   end.
 
+(** ** Gabarits de conversions *)
+
+Record ctemplate : Type := {
+  ct_name : string;
+  ct_arity : nat;
+  ct_guards : list guard;
+  ct_ctx : list sspec;
+  ct_lhs : rtm tsym;
+  ct_rhs : rtm tsym
+}.
+
+Definition ctable : Type := list ctemplate.
+
+Definition inst_crule (ps : list bty) (r : ctemplate) : option (rcrule srt RSym) :=
+  if Nat.eqb (List.length ps) (ct_arity r) && forallb (guard_ok ps) (ct_guards r) then
+    match inst_specs ps (ct_ctx r), inst_rtm ps (ct_lhs r), inst_rtm ps (ct_rhs r) with
+    | Some C, Some L, Some R => Some {| rc_ctx := C; rc_lhs := L; rc_rhs := R |}
+    | _, _, _ => None
+    end
+  else None.
+
+Definition crule_of (ct : ctable) (x : rname) : option (rcrule srt RSym) :=
+  match find (fun r => String.eqb (ct_name r) (fst x)) ct with
+  | Some r => inst_crule (snd x) r
+  | None => None
+  end.
+
+(** Instanciation d'un certificat gabarit. *)
+Fixpoint inst_cert (ps : list bty) (c : ccert tsym rname) : option (ccert RSym rname) :=
+  match c with
+  | cc_refl => Some cc_refl
+  | cc_rule nm v dir => option_map (fun v' => cc_rule nm v' dir) (inst_rargs ps v)
+  | cc_sym c' => option_map cc_sym (inst_cert ps c')
+  | cc_trans m c1 c2 =>
+      match inst_rtm ps m, inst_cert ps c1, inst_cert ps c2 with
+      | Some m', Some c1', Some c2' => Some (cc_trans m' c1' c2')
+      | _, _, _ => None
+      end
+  | cc_cong cs => option_map cc_cong (inst_certs ps cs)
+  end
+with inst_certs (ps : list bty) (cs : ccerts tsym rname) : option (ccerts RSym rname) :=
+  match cs with
+  | cc_nil => Some cc_nil
+  | cc_cons c cs' =>
+      match inst_cert ps c, inst_certs ps cs' with
+      | Some c', Some cs'' => Some (cc_cons c' cs'')
+      | _, _ => None
+      end
+  end.
+
 End Table.
 
 End Order.
@@ -528,6 +578,18 @@ Definition quant_rules : rtable := [
 
 Definition em_rule : rtemplate :=
   rule0 "em" [oO] [] (tor (v 0) (timp (v 0) tbot)).
+
+(** β, pour toute flèche a → b : (λx. t(x)) u ~ t(u) ; t = 0, u = 1, et
+    sous x, t = 1. *)
+Definition beta_conv : ctemplate :=
+  {| ct_name := "beta"; ct_arity := 2; ct_guards := [];
+     ct_ctx := [SSpec [sι (sV 0)] (sV 1); sι (sV 0)];
+     ct_lhs := rsym (tApp (sV 0) (sV 1))
+                 (rcons (rsym (tLam (sV 0) (sV 1)) (rcons (rvar 1 (rcons (v 0) rnil)) rnil))
+                 (rcons (v 1) rnil));
+     ct_rhs := rvar 0 (rcons (v 1) rnil) |}.
+
+Definition conv_prelude : ctable := [beta_conv].
 
 Definition intuitionistic_prelude : rtable := (prop_rules ++ quant_rules)%list.
 Definition classical_prelude : rtable := (intuitionistic_prelude ++ [em_rule])%list.

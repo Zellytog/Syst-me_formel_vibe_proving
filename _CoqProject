@@ -131,6 +131,7 @@ theories/VE/PCAFix.v
 theories/Checker/Raw.v
 theories/Checker/RawExamples.v
 theories/Checker/Check.v
+theories/Checker/Conv.v
 theories/Checker/CheckExamples.v
 theories/Free/Free.v
 theories/Free/Examples.v
