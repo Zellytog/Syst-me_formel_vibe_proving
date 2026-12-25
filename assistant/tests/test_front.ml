@@ -323,6 +323,29 @@ proof all_E[f. f zero = f zero, fun x : N. zero](tf) qed
    expect_error "traduction : formal d'une autre théorie" [arith; ha ind; hau "";
        ("c.formal", "formal C on HAU\n"); ("t.translate", "translate X from HA to HAU transports C\n")]
      "n'est pas incluse dans HA");
+  (* conversions modulo (I3′) *)
+  (let assoc = "conv and_assoc (A B C : O) : (A /\\ B) /\\ C ~> A /\\ (B /\\ C)\nproof\n" ^
+     "  and_I(and_E1[A, B](and_E1[A /\\ B, C](h)), and_I(and_E2[A, B](and_E1[A /\\ B, C](h)), and_E2[A /\\ B, C](h)))\n;\n" ^
+     "  and_I(and_I(and_E1[A, B /\\ C](h), and_E1[B, C](and_E2[A, B /\\ C](h))), and_E2[B, C](and_E2[A, B /\\ C](h)))\nqed\n" in
+   let m = ("m.formal", "formal M on HA\n" ^ assoc) in
+   let user body = ("u.formal", "formal U on HA uses M\n" ^ body) in
+   expect_ok "modulo : associativité sous ∀ et ⇒" [arith; ha ""; m;
+       user "theorem t (A B C : O) : h : forall n : N, ((A /\\ B) /\\ C -> n = n) |- forall n : N, (A /\\ (B /\\ C) -> n = n)\nproof h qed\n"]
+     (fun _ -> true);
+   expect_error "modulo : pas sous une métavariable" [arith; ha ""; m;
+       user "theorem t (X : [O] -> O) (A B C : O) : h : X((A /\\ B) /\\ C) |- X(A /\\ (B /\\ C))\nproof h qed\n"]
+     "même modulo";
+   expect_error "modulo : inactif dans le fichier qui déclare" [arith; ha "";
+       ("m.formal", "formal M on HA\n" ^ assoc ^ "theorem t (A B C : O) : h : (A /\\ B) /\\ C |- A /\\ (B /\\ C)\nproof h qed\n")]
+     "non convertibles";
+   expect_error "modulo : conversion sans preuve" [arith; ha "";
+       ("m.formal", "formal M on HA\nconv c (A : O) : A /\\ A ~> A\n")]
+     "demande ses preuves";
+   expect_error "modulo : preuve fausse" [arith; ha "";
+       ("m.formal", "formal M on HA\nconv c (A B : O) : A /\\ B ~> A \\/ B\nproof or_I1(and_E1(h)) ; and_I(h, h) qed\n")]
+     "";
+   expect_error "modulo : conversion prouvée dans une signature" [("s.sig", "sig S\nconv c (A : O) : A ~> A\nproof h ; h qed\n")]
+     "conversion prouvée dans une signature");
   (* le noyau seul : une prémisse locale ne prouve que sa propre conclusion *)
   (let tbl = List.map (fun (n, sp) -> { K.sd_name = n; sd_arity = 0; sd_guards = []; sd_spec = sp })
        [("zero", K.SSpec ([], K.SB "N")); ("succ", K.SSpec ([K.SSpec ([], K.SB "N")], K.SB "N"))] in

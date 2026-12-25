@@ -131,6 +131,14 @@ Détails dans `doc/grammaire.md`. En bref :
   comme une règle (`step[k](ih)`), les métavariables restant fixes
   (`Checker/Local.v`). Les déclarations d'un fichier peuvent
   venir dans n'importe quel ordre : `sfc` les trie et refuse les cycles.
+- **Conversions modulo** (dans un `.formal`) : `conv nom (A B C : O) :
+  φ ~> ψ proof π₁ ; π₂ qed`, une équivalence prouvée (deux théorèmes
+  `nom_l2r`, `nom_r2l`). Dans les formal qui utilisent le fichier, `sfc`
+  convertit modulo ces équivalences aux **positions logiques** (sous ∧, ∨,
+  ⇒, ¬, ∀, ∃), et compile chaque pas en preuve ordinaire (règles de
+  congruence `cong_*`, ajoutées au fichier qui déclare). Le noyau ne
+  change pas. Exemple : `corpus/logic_assoc.formal` (associativité de ∧ et
+  ∨, ∀ distribué sur ∧), utilisé par `corpus/assoc_facts.formal`.
 - **`.translate`** (`translate X from T₁ to T₂ transports F₁, …`) : la
   **traduction identité** de T₁ dans T₂, quand la signature de T₁ est
   incluse dans celle de T₂ et son ordre au plus celui de T₂. Chaque règle
@@ -217,6 +225,9 @@ f.formal:3:7: erreur : la sorte N -> N, de grade (1,0), n'est pas quantifiable �
   définitions δ (acyclicité, pas de symbole défini dans un membre gauche),
   qui ne servent pas à la correction. Un théorème paramétré par des sortes
   n'a pas de `Theorem` Rocq : il n'est vérifié qu'aux instances utilisées.
+- **Conversions modulo** : rien de nouveau à croire ; ce ne sont pas des
+  conversions du noyau, chaque pas est une preuve vérifiée (équivalence
+  prouvée au trou, règles de congruence prouvées au-dessus).
 - **Traductions identité** : rien de nouveau à croire. Le fichier Rocq
   d'un `translate` met dans la table de T₂ les obligations puis les
   **mêmes** règles dérivées que le formal transporté
@@ -268,14 +279,15 @@ du noyau seul (preuve altérée, variable propre) ; la fraîcheur du corpus
 généré. `corpus/rocq/build.sh` vérifie en plus qu'une preuve altérée dans
 un fichier généré fait échouer sa compilation.
 
-Corpus : 11 fichiers, 22 théorèmes propres (HA, PA, une extension de
-signature et de théorie, réutilisation par `uses`, règles dérivées
-paramétrées par une sorte ou à prémisses locales, associativité et
-commutativité de l'addition, 0 · n = 0, élimination de la double négation,
-traduction identité de HA dans HAU avec les 14 théorèmes de ArithBase
-transportés). `sfc corpus` : quelques millisecondes. Rocq : les 11
-fichiers générés (environ 1 700 lignes) compilent en 4 à 5 s, dont 0,25 s
-de démarrage de Rocq par fichier ; `./check.sh` prend environ 6 s.
+Corpus : 13 fichiers, 39 théorèmes et règles dérivées propres (HA, PA,
+une extension de signature et de théorie, réutilisation par `uses`, règles
+dérivées paramétrées par une sorte ou à prémisses locales, associativité
+et commutativité de l'addition, 0 · n = 0, élimination de la double
+négation, traduction identité de HA dans HAU avec les 14 théorèmes de
+ArithBase transportés, conversions modulo et leurs règles de congruence).
+`sfc corpus` : quelques millisecondes. Rocq : les 13 fichiers générés
+(environ 2 200 lignes) compilent en 5 s environ, dont 0,25 s de démarrage
+de Rocq par fichier ; `./check.sh` prend environ 6 s.
 Mesures du noyau (phase 4) : `bench/run.sh` ; `vm_compute` est 7 à 70 fois
 plus lent que le noyau extrait.
 
@@ -286,6 +298,10 @@ plus lent que le noyau extrait.
   confluentes et terminantes (100 000 pas au plus).
 - Les preuves du noyau portent les instances complètes et les certificats
   les termes intermédiaires : leur taille croît vite avec les calculs.
+- Conversions modulo : orientées, supposées terminantes ; pas encore de
+  normalisation AC (commutativité), de règles prénexes classiques ni de
+  gardes d'habitation ; elles ne s'appliquent qu'aux positions logiques.
+  Les preuves compilées sont plus grosses qu'un certificat de conversion.
 - Traductions : seulement l'identité (mêmes noms de symboles et de règles ;
   une règle de même nom et d'énoncé différent est refusée). Après la
   preuve de concept (phase 9 de la feuille de route) : fichiers `modulo`,

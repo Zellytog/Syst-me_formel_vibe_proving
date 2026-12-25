@@ -5,6 +5,8 @@ sig_Arith.v
 theory_HA.v
 formal_ArithBase.v
 sig_ArithPred.v
+formal_LogicAssoc.v
+formal_AssocFacts.v
 theory_HAPred.v
 theory_HAU.v
 translate_HAtoHAU.v

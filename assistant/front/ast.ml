@@ -62,7 +62,9 @@ type decl =
   | DSort of name
   | DSymbol of { name : name; params : name list; spec : spec; guards : guard list }
   | DConv of { name : name; params : name list; mvars : binder list;
-               lhs : term; rhs : term; guards : guard list }
+               lhs : term; rhs : term; guards : guard list;
+               cproof : (proof * proof) option }
+      (* dans un formal : conversion modulo, prouvée par ⇔ (lhs ⊢ rhs ; rhs ⊢ lhs) *)
   | DOrder of Loc.t * bound * bound
   | DLogic of Loc.t * bool                          (* classique ? *)
   | DDef of def_r

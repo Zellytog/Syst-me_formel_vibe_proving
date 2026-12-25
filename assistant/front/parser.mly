@@ -82,7 +82,8 @@ decl:
   | SYMBOL n = ident ps = params COLON s = spec gs = guards
     { DSymbol { name = n; params = ps; spec = s; guards = gs } }
   | CONV n = ident ps = params mv = binders COLON l = term LEADSTO r = term gs = guards
-    { DConv { name = n; params = ps; mvars = mv; lhs = l; rhs = r; guards = gs } }
+      pr = option(delimited(PROOF, separated_pair(proof, SEMI, proof), QED))
+    { DConv { name = n; params = ps; mvars = mv; lhs = l; rhs = r; guards = gs; cproof = pr } }
   (* theory *)
   | ORDER lp n = bound COMMA p = bound RPAREN
     { DOrder (loc $startpos, n, p) }

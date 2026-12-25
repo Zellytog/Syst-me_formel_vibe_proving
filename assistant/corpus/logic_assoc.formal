@@ -1,0 +1,37 @@
+(* Conversions modulo (I3′) : chacune est prouvée par ⇔ dans HA (deux
+   théorèmes, nom_l2r et nom_r2l). Elles servent dans les formal qui
+   utilisent ce fichier, aux positions logiques seulement (sous ∧, ∨, ⇒,
+   ¬, ∀, ∃) ; chaque pas est compilé en preuve ordinaire. *)
+formal LogicAssoc on HA
+
+conv and_assoc (A B C : O) : (A /\ B) /\ C ~> A /\ (B /\ C)
+proof
+  and_I(and_E1[A, B](and_E1[A /\ B, C](h)),
+        and_I(and_E2[A, B](and_E1[A /\ B, C](h)), and_E2[A /\ B, C](h)))
+;
+  and_I(and_I(and_E1[A, B /\ C](h), and_E1[B, C](and_E2[A, B /\ C](h))),
+        and_E2[B, C](and_E2[A, B /\ C](h)))
+qed
+
+conv or_assoc (A B C : O) : (A \/ B) \/ C ~> A \/ (B \/ C)
+proof
+  or_E[A \/ B, C, A \/ (B \/ C)](h,
+    \ab. or_E[A, B, A \/ (B \/ C)](ab, \a. or_I1(a), \b. or_I2(or_I1(b))),
+    \c. or_I2(or_I2(c)))
+;
+  or_E[A, B \/ C, (A \/ B) \/ C](h,
+    \a. or_I1(or_I1(a)),
+    \bc. or_E[B, C, (A \/ B) \/ C](bc, \b. or_I1(or_I2(b)), \c. or_I2(c)))
+qed
+
+(* ∀ se distribue sur ∧ (intuitionniste, à toute sorte quantifiable). *)
+conv all_and{s} (P Q : [s] -> O) :
+  forall x : s, P(x) /\ Q(x) ~> (forall x : s, P(x)) /\ (forall x : s, Q(x))
+  where quant s
+proof
+  and_I(all_I(\x. and_E1[P(x), Q(x)](all_E[y. P(y) /\ Q(y), x](h))),
+        all_I(\x. and_E2[P(x), Q(x)](all_E[y. P(y) /\ Q(y), x](h))))
+;
+  all_I(\x. and_I(all_E[y. P(y), x](and_E1[forall y : s, P(y), forall y : s, Q(y)](h)),
+                   all_E[y. Q(y), x](and_E2[forall y : s, P(y), forall y : s, Q(y)](h))))
+qed

@@ -9,6 +9,9 @@ let pr = Printf.printf
 let order_str (n, p) = Printf.sprintf "(%d,%d)" n p
 
 let report_formal (f : formal_info) =
+    if f.fi_own_mods <> [] then
+      pr "  conversions modulo (actives dans les formal qui utilisent %s) : %s\n" f.fi_name
+        (String.concat ", " f.fi_own_mods);
     List.iter (fun (x, d) -> pr "  def %s : ordre minimal %s\n" x (order_str d.Elab.d_order))
       f.fi_own_defs;
     List.iter (fun (t : Elab.thm) ->

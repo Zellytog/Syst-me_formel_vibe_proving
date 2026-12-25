@@ -1,0 +1,19 @@
+(* Des preuves modulo les conversions de LogicAssoc. *)
+formal AssocFacts on HA uses LogicAssoc
+
+(* L'hypothèse prouve le but modulo l'associativité de ∧. *)
+theorem and_reassoc (A B C D : O) : h : ((A /\ B) /\ C) /\ D |- A /\ (B /\ (C /\ D))
+proof h qed
+
+(* Sous un quantificateur et sous ⇒ (côté hypothèse : contravariant). *)
+theorem under_binders (A B C : O) :
+  h : forall n : N, ((A \/ B) \/ C -> n = n)
+  |- forall n : N, (A \/ (B \/ C) -> n = n)
+proof h qed
+
+(* La distribution de ∀ sur ∧ : on prouve la forme distribuée. *)
+theorem refl_both : forall n : N, n = n /\ add(n, zero) = n
+proof
+  conv (forall n : N, n = n) /\ (forall n : N, add(n, zero) = n)
+  by and_I(all_I(\n. eq_refl), all_I(\n. eq_refl{N}[n]))
+qed

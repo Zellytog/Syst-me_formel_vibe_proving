@@ -75,8 +75,8 @@ sept secondes environ, dont trois pour les exemples vérifiés par
 pour `vm_compute` sur les plus grandes instances. Le front-end
 (`assistant/`, `dune build`) compile en quelques secondes et vérifie le
 corpus en quelques millisecondes ; le corpus généré en Rocq
-(`assistant/corpus/rocq/build.sh`, 11 fichiers) compile en quatre à cinq
-secondes, et `assistant/check.sh` prend environ six secondes.
+(`assistant/corpus/rocq/build.sh`, 13 fichiers) compile en cinq secondes
+environ, et `assistant/check.sh` prend environ six secondes.
 
 ## Organisation
 
@@ -386,13 +386,16 @@ dérivées d'un fichier `formal` établie une fois par `vm_compute`, et un
 `Theorem` par théorème, énoncé par `tprovable` dans la théorie de base
 (le corpus généré est dans `assistant/corpus/rocq/`). La preuve de
 concept est complète (phases 0 à 8) : `assistant/check.sh` vérifie le
-corpus de bout en bout (22 théorèmes propres de HA, PA et HAU, dont
+corpus de bout en bout (39 théorèmes et règles dérivées propres de HA, PA et HAU, dont
 l'associativité et la commutativité de l'addition). Après la preuve de
 concept : règles dérivées à **prémisses locales** (`Checker/Local.v`) et
 fichiers **`translate`** (traduction identité d'une théorie dans une autre :
 les règles manquantes sont des obligations prouvées dans le fichier, les
 théorèmes des `formal` transportés sont revérifiés par le noyau dans la
-théorie d'arrivée ; exemple : HA dans HAU). Mode d'emploi, garanties et limites :
+théorie d'arrivée ; exemple : HA dans HAU) et **conversions modulo**
+(équivalences prouvées déclarées dans un `formal`, appliquées aux positions
+logiques par les formal qui l'utilisent, chaque pas étant compilé en preuve
+ordinaire). Mode d'emploi, garanties et limites :
 `assistant/README.md`.
 
 | Fichier | Contenu |

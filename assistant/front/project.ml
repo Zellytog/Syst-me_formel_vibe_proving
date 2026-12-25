@@ -48,6 +48,8 @@ type formal_info = {
   fi_env : env;
   fi_dentries : (string * K.dentry) list;   (* tous les théorèmes, du plus ancien au plus récent *)
   fi_proofs : (string * proof_report) list; (* les théorèmes propres *)
+  fi_mods : Proof.modconv list;       (* conversions modulo : des formal utilisés, puis propres *)
+  fi_own_mods : string list;          (* noms des conversions modulo propres *)
 }
 
 and proof_report = {
@@ -149,6 +151,35 @@ let prelude_env classical =
   List.iter (fun c -> Hashtbl.replace e.convs c.K.ct_name ("prélude", Loc.dummy)) K.conv_prelude;
   e
 
+(* Les règles de congruence pour ⇔ aux positions logiques, ajoutées au
+   premier formal qui déclare des conversions modulo : chaque pas modulo
+   est compilé en applications de ces règles (règles dérivées à prémisses
+   locales : step prouve la cible du sous-terme à partir de sa source). *)
+let cong_source = {|formal Cong on Logic
+rule cong_and_l (A A' B : O) : step : A' |- A ; src : |- A' /\ B ==> A /\ B
+proof and_I[A, B](step(and_E1[A', B](src)), and_E2[A', B](src)) qed
+rule cong_and_r (A B B' : O) : step : B' |- B ; src : |- A /\ B' ==> A /\ B
+proof and_I[A, B](and_E1[A, B'](src), step(and_E2[A, B'](src))) qed
+rule cong_or_l (A A' B : O) : step : A' |- A ; src : |- A' \/ B ==> A \/ B
+proof or_E[A', B, A \/ B](src, \a. or_I1[A, B](step(a)), \b. or_I2[A, B](b)) qed
+rule cong_or_r (A B B' : O) : step : B' |- B ; src : |- A \/ B' ==> A \/ B
+proof or_E[A, B', A \/ B](src, \a. or_I1[A, B](a), \b. or_I2[A, B](step(b))) qed
+rule cong_imp_l (A A' B : O) : step : A |- A' ; src : |- A' -> B ==> A -> B
+proof imp_I[A, B](\a. imp_E[A', B](src, step(a))) qed
+rule cong_imp_r (A B B' : O) : step : B' |- B ; src : |- A -> B' ==> A -> B
+proof imp_I[A, B](\a. step(imp_E[A, B'](src, a))) qed
+rule cong_all{s} (P P' : [s] -> O) :
+  step : [x : s] P'(x) |- P(x) ; src : |- forall x : s, P'(x) ==> forall x : s, P(x)
+  where quant s
+proof all_I{s}[x. P(x)](\x. step[x](all_E{s}[y. P'(y), x](src))) qed
+rule cong_ex{s} (P P' : [s] -> O) :
+  step : [x : s] P'(x) |- P(x) ; src : |- exists x : s, P'(x) ==> exists x : s, P(x)
+  where quant s
+proof ex_E{s}[y. P'(y), exists y : s, P(y)](src, \x h. ex_I{s}[y. P(y), x](step[x](h))) qed
+|}
+
+let cong_decls = lazy ((Parse.parse_file "(règles de congruence intégrées)" cong_source).decls)
+
 (* ---------- Élaboration des fichiers ---------- *)
 
 let get_sig infos (l, x) =
@@ -202,7 +233,9 @@ let elab_sig infos (f : file) : sig_info =
           own_syms := Hashtbl.find env.syms (snd n) :: !own_syms
       | _ -> ()) f.decls;
   List.iter (function
-      | DConv { name = n; params; mvars; lhs; rhs; guards } ->
+      | DConv { name = n; params; mvars; lhs; rhs; guards; cproof } ->
+          if cproof <> None then
+            Loc.error (fst n) "conversion prouvée dans une signature (une conversion modulo se déclare dans un formal)";
           own_convs := elab_conv env origin ~name:n ~params ~mvars ~lhs ~rhs ~guards :: !own_convs
       | _ -> ()) f.decls;
   let own_sorts = List.rev !own_sorts and own_syms = List.rev !own_syms
@@ -318,8 +351,8 @@ and elab_formal_in (f : file) th used : formal_info =
   let deltas = List.fold_left (fun acc u -> union (fun c -> c.K.ct_name) acc u.fi_deltas) [] used in
   let thms = List.fold_left (fun acc u -> union (fun t -> t.th_name) acc u.fi_thms) [] used in
   List.iter (function
-      | DSort (l, _) | DSymbol { name = (l, _); _ } | DConv { name = (l, _); _ } ->
-          Loc.error l "déclaration de signature dans un fichier formal"
+      | DSort (l, _) | DSymbol { name = (l, _); _ } | DConv { name = (l, _); cproof = None; _ } ->
+          Loc.error l "déclaration de signature dans un fichier formal (une conversion modulo demande ses preuves : conv … proof π₁ ; π₂ qed)"
       | DAxiom { name = (l, _); _ } | DRule { name = (l, _); rproof = None; _ } ->
           Loc.error l "axiome ou règle non prouvée dans un fichier formal (à mettre dans une théorie)"
       | DOrder (l, _, _) | DLogic (l, _) -> Loc.error l "l'ordre et la logique sont fixés par la théorie"
@@ -328,7 +361,21 @@ and elab_formal_in (f : file) th used : formal_info =
       (snd r.name, elab_def env name ~name:r.name ~params:r.params ~args:r.args ~ty:r.ty
          ~body:r.body ~guards:r.guards)) (sort_defs f.decls) in
   (* théorèmes, dans l'ordre de leurs dépendances (règles utilisées) *)
-  let ths = List.filter_map (function
+  (* les conversions modulo propres : deux théorèmes chacune, et les règles
+     de congruence (une fois par lignée de formal) *)
+  let own_convs = List.filter_map (function
+      | DConv { name; params; mvars; lhs; rhs; guards; cproof = Some (p1, p2) } ->
+          Some (name, params, mvars, lhs, rhs, guards, p1, p2)
+      | _ -> None) f.decls in
+  let decls =
+    if own_convs <> [] && not (Hashtbl.mem env.rules "cong_and_l") then f.decls @ Lazy.force cong_decls
+    else f.decls in
+  let conv_thms = List.concat_map (fun ((l, n), params, mvars, lhs, rhs, guards, p1, p2) ->
+      let mk suffix h c pr : string * theorem_r =
+        (n ^ suffix, { name = (l, n ^ suffix); params; mvars; ctx = []; hyps = [ (Some (l, "h"), h) ];
+                       lprems = []; concl = c; proof = pr; guards }) in
+      [ mk "_l2r" lhs rhs p1; mk "_r2l" rhs lhs p2 ]) own_convs in
+  let ths = conv_thms @ List.filter_map (function
       | DTheorem (r : theorem_r) -> Some (snd r.name, r)
       | DRule { name; params; mvars; prems; pnames; concl; guards; rproof = Some proof } ->
           (* règle dérivée : toutes ses prémisses sont locales, nommées p1, p2, … par défaut *)
@@ -337,7 +384,7 @@ and elab_formal_in (f : file) th used : formal_info =
               (List.combine pnames prems) in
           Some (snd name, ({ name; params; mvars; ctx = []; hyps = []; lprems; concl; proof; guards }
                            : theorem_r))
-      | _ -> None) f.decls in
+      | _ -> None) decls in
   let names = List.map fst ths in
   let nodes = List.map (fun (x, (r : theorem_r)) ->
       let deps = rules_of_proof (List.map fst r.lprems) [] r.proof in
@@ -357,7 +404,16 @@ and elab_formal_in (f : file) th used : formal_info =
   let rules = Hashtbl.create 64 in
   List.iter (fun r -> Hashtbl.replace rules r.K.rt_name (Proof.rinfo_of_template r)) rt;
   List.iter (fun t -> Hashtbl.replace rules t.th_name (Proof.rinfo_of_thm t)) thms;
-  let cv = { Proof.cv_env = env; cv_convs = ct; cv_order = th.ti_order } in
+  let used_mods = List.fold_left (fun acc u -> union (fun m -> m.Proof.mc_tpl.K.ct_name) acc u.fi_mods)
+      [] used in
+  let cv = { Proof.cv_env = env; cv_convs = ct; cv_order = th.ti_order; cv_mods = used_mods } in
+  let own_mods = List.map (fun ((l, n), _, _, _, _, _, _, _) ->
+      if List.exists (fun m -> m.Proof.mc_tpl.K.ct_name = n) used_mods then
+        Loc.error l "conversion modulo « %s » déjà déclarée dans un formal utilisé" n;
+      let t = List.find (fun (t : thm) -> t.th_name = n ^ "_l2r") own_thms in
+      { Proof.mc_tpl = { K.ct_name = n; ct_arity = List.length t.th_pnames; ct_guards = t.th_guards;
+                         ct_ctx = t.th_ctx; ct_lhs = List.hd t.th_hyps; ct_rhs = t.th_concl };
+        mc_l2r = n ^ "_l2r"; mc_r2l = n ^ "_r2l" }) own_convs in
   let used_entries =
     List.fold_left (fun acc u -> union fst acc u.fi_dentries) [] used in
   let ds = ref (List.rev_map snd used_entries) in      (* le plus récent en tête *)
@@ -383,7 +439,8 @@ and elab_formal_in (f : file) th used : formal_info =
   { fi_name = name; fi_path = f.path; fi_theory = th;
     fi_defs; fi_deltas;
     fi_thms = thms @ own_thms; fi_own_defs = own_defs; fi_own_thms = own_thms; fi_env = env;
-    fi_dentries = used_entries @ List.rev !own_entries; fi_proofs = List.rev !reports }
+    fi_dentries = used_entries @ List.rev !own_entries; fi_proofs = List.rev !reports;
+    fi_mods = used_mods @ own_mods; fi_own_mods = List.map (fun m -> m.Proof.mc_tpl.K.ct_name) own_mods }
 
 (* ---------- Fichiers translate (traduction identité) ---------- *)
 
@@ -441,7 +498,8 @@ let elab_translate infos (f : file) : translate_info =
       List.find (fun c -> c.K.ct_name = d.sdecl.K.sd_name) deltas1) added in
   let imported = { fi_name = name; fi_path = f.path; fi_theory = t2; fi_defs = added;
                    fi_deltas = added_deltas; fi_thms = []; fi_own_defs = []; fi_own_thms = [];
-                   fi_env = t2.ti_env; fi_dentries = []; fi_proofs = [] } in
+                   fi_env = t2.ti_env; fi_dentries = []; fi_proofs = []; fi_mods = [];
+                   fi_own_mods = [] } in
   (* 3. le fichier lui-même : un formal sur T₂ (obligations, lemmes) *)
   let fi = elab_formal_in f t2 [imported] in
   let own = List.map (fun (x, e) -> (x, K.dentry_t e)) fi.fi_dentries in
@@ -484,7 +542,10 @@ let elab_translate infos (f : file) : translate_info =
   if not (K.valid_b n p tbl ct rt !ds) then
     raise (Kernel_disagrees (l0, "la table des théorèmes de " ^ name));
   let thms = List.fold_left (fun acc u -> union (fun t -> t.th_name) acc u.fi_thms) [] transported in
-  let fi = { fi with fi_thms = fi.fi_thms @ thms; fi_dentries = fi.fi_dentries @ entries } in
+  let mods = List.fold_left (fun acc u -> union (fun m -> m.Proof.mc_tpl.K.ct_name) acc u.fi_mods)
+      [] transported in
+  let fi = { fi with fi_thms = fi.fi_thms @ thms; fi_dentries = fi.fi_dentries @ entries;
+                     fi_mods = union (fun m -> m.Proof.mc_tpl.K.ct_name) fi.fi_mods mods } in
   { tr_fi = fi; tr_from = t1; tr_transported = List.map snd f.parents; tr_entries = entries;
     tr_obligations = obligations; tr_added = added }
 

@@ -375,8 +375,19 @@ let rec to_kcert loc (c : cert) : (K.tsym, K.tname) K.ccert =
   | CCong cs ->
       K.Cc_cong (List.fold_right (fun c acc -> K.Cc_cons (to_kcert loc c, acc)) cs K.Cc_nil)
 
-(* Le contexte des conversions : symboles, conversions, ordre. *)
-type cenv = { cv_env : env; cv_convs : K.ctemplate list; cv_order : order }
+(* Une conversion modulo (déclarée dans un formal, prouvée par ⇔) : son
+   gabarit, et les deux théorèmes lhs ⊢ rhs et rhs ⊢ lhs. Elle n'est pas
+   une conversion du noyau : chaque pas est compilé en preuve. *)
+type modconv = {
+  mc_tpl : K.ctemplate;
+  mc_l2r : string;
+  mc_r2l : string;
+}
+
+(* Le contexte des conversions : symboles, conversions, ordre, conversions
+   modulo. *)
+type cenv = { cv_env : env; cv_convs : K.ctemplate list; cv_order : order;
+              cv_mods : modconv list }
 
 let head_key_k (t : K.tsym K.rtm) =
   match t with
@@ -477,14 +488,122 @@ and norm_args cv len a =
       let (u', c) = norm cv (len + n) u in (A (n, u'), c)) a in
   (List.map fst l, List.map snd l)
 
-(* Un certificat de a vers b, ou les deux formes normales. *)
-let conv_cert cv len a b : (cert, tm * tm) result =
+(* Un certificat de a vers b, ou les deux formes normales et leurs
+   certificats (a ~ na, b ~ nb). *)
+let conv_cert cv len a b : (cert, (tm * cert) * (tm * cert)) result =
   if tm_eq a b then Ok Refl
   else begin
     fuel := 100_000;
     let (na, ca) = norm cv len a in
     let (nb, cb) = norm cv len b in
-    if tm_eq na nb then Ok (mk_trans na ca (mk_sym cb)) else Error (na, nb)
+    if tm_eq na nb then Ok (mk_trans na ca (mk_sym cb)) else Error ((na, ca), (nb, cb))
+  end
+
+(* ---------- Conversions modulo, aux positions logiques ---------- *)
+
+(* Un pas : le terme entier avant et après, le chemin (indices des
+   arguments, à travers ∧, ∨, ⇒, ∀, ∃ seulement), la conversion, ses sortes
+   et son instance (dans le contexte du trou). *)
+type mstep = {
+  ms_before : tm;
+  ms_after : tm;
+  ms_path : int list;
+  ms_conv : modconv;
+  ms_sorts : sty list;
+  ms_inst : targ list;
+}
+
+let mfuel = ref 0
+
+(* Forme normale modulo, par réécriture la plus interne d'abord aux positions
+   logiques ; les pas, du premier au dernier. *)
+let rec mnorm cv len (t : tm) : tm * mstep list =
+  let wrap f j (s : mstep) =
+    { s with ms_before = f s.ms_before; ms_after = f s.ms_after; ms_path = j :: s.ms_path } in
+  let (t1, steps1) =
+    match t with
+    | S ((IAnd | IOr | IImp) as f, [ A (0, a); A (0, b) ]) ->
+        let (a', sa) = mnorm cv len a in
+        let sa = List.map (wrap (fun x -> S (f, [ A (0, x); A (0, b) ])) 0) sa in
+        let (b', sb) = mnorm cv len b in
+        let sb = List.map (wrap (fun x -> S (f, [ A (0, a'); A (0, x) ])) 1) sb in
+        (S (f, [ A (0, a'); A (0, b') ]), sa @ sb)
+    | S ((IAll _ | IEx _) as f, [ A (1, b) ]) ->
+        let (b', sb) = mnorm cv (len + 1) b in
+        (S (f, [ A (1, b') ]), List.map (wrap (fun x -> S (f, [ A (1, x) ])) 0) sb)
+    | _ -> (t, []) in
+  let cv' = { cv with cv_convs = List.map (fun m -> m.mc_tpl) cv.cv_mods } in
+  match step cv' len t1 with
+  | None -> (t1, steps1)
+  | Some (t2, CRule (nm, ps, v, _)) ->
+      decr mfuel;
+      if !mfuel <= 0 then raise Too_long;
+      let mc = List.find (fun m -> m.mc_tpl.K.ct_name = nm) cv.cv_mods in
+      let s = { ms_before = t1; ms_after = t2; ms_path = []; ms_conv = mc; ms_sorts = ps; ms_inst = v } in
+      let (t3, steps3) = mnorm cv len t2 in
+      (t3, steps1 @ [ s ] @ steps3)
+  | Some _ -> (t1, steps1)
+
+type kproof0 = (K.tsym, (K.tsym, K.tname) K.ccert, K.tname) K.rproof
+
+(* La preuve du membre « cible » d'un pas à partir d'une preuve src de son
+   membre « source » : rev = false, de avant vers après ; rev = true, en
+   sens inverse. Descente le long du chemin par les règles de congruence
+   cong_* (règles dérivées à prémisses locales) ; au trou, le théorème
+   lhs ⊢ rhs ou rhs ⊢ lhs de la conversion. *)
+let rec ent loc (s : mstep) path before after rev (src : kproof0) : kproof0 =
+  let (sv, tg) = if rev then (after, before) else (before, after) in
+  let one x = K.Pcons (x, K.Pnil) in
+  match path, sv, tg with
+  | [], _, _ ->
+      let thm = if rev then s.ms_conv.mc_r2l else s.ms_conv.mc_l2r in
+      K.Prule ((thm, List.map (to_sexp loc) s.ms_sorts), to_kargs loc s.ms_inst, one src)
+  | j :: rest, S (f, [ A (_, s0); A (_, s1) ]), S (_, [ A (_, t0); A (_, t1) ])
+    when (match f with IAnd | IOr | IImp -> true | _ -> false) ->
+      let (b0, b1) = match before, after with
+        | S (_, [ A (_, x0); A (_, x1) ]), S (_, [ A (_, y0); A (_, y1) ]) ->
+            if j = 0 then (x0, y0) else (x1, y1)
+        | _ -> assert false in
+      let fname = match f with IAnd -> "and" | IOr -> "or" | _ -> "imp" in
+      let k x = K.Rcons (to_k loc x, K.Rnil) in
+      let cat a b = let rec go = function K.Rnil -> b | K.Rcons (u, r) -> K.Rcons (u, go r) in go a in
+      if j = 0 then begin
+        (* cible A op B, source A' op B ; imp : contravariant *)
+        let rev' = if f = IImp then not rev else rev in
+        let step = ent loc s rest b0 b1 rev' (K.Pax 0) in
+        K.Prule (("cong_" ^ fname ^ "_l", []), cat (k t0) (cat (k s0) (k t1)),
+                 K.Pcons (step, one src))
+      end else begin
+        let step = ent loc s rest b0 b1 rev (K.Pax 0) in
+        K.Prule (("cong_" ^ fname ^ "_r", []), cat (k t0) (cat (k t1) (k s1)),
+                 K.Pcons (step, one src))
+      end
+  | 0 :: rest, S (((IAll so | IEx so) as f), [ A (_, sb) ]), S (_, [ A (_, tb) ]) ->
+      let (b0, b1) = match before, after with
+        | S (_, [ A (_, x) ]), S (_, [ A (_, y) ]) -> (x, y)
+        | _ -> assert false in
+      let fname = match f with IAll _ -> "all" | _ -> "ex" in
+      let step = ent loc s rest b0 b1 rev (K.Pax 0) in
+      K.Prule (("cong_" ^ fname, [ to_sexp loc so ]),
+               K.Rcons (to_k loc tb, K.Rcons (to_k loc sb, K.Rnil)),
+               K.Pcons (step, one src))
+  | _ -> failwith "ent : chemin"
+
+(* De a (prouvé par p) vers b : C-normalisation, puis les pas modulo de
+   na vers m, puis en sens inverse de m vers nb, puis C-conversion. *)
+let modulo_bridge loc a ((na, ca), (nb, cb)) cv len : (kproof0 -> kproof0, tm * tm) result =
+  if cv.cv_mods = [] then Error (na, nb)
+  else begin
+    mfuel := 10_000;
+    let (ma, sa) = mnorm cv len na in
+    let (mb, sb) = mnorm cv len nb in
+    if not (tm_eq ma mb) then Error (ma, mb)
+    else Ok (fun p ->
+        let p1 = if ca = Refl then p else K.Pconv (to_kcert loc ca, to_k loc a, p) in
+        let p2 = List.fold_left (fun q s -> ent loc s s.ms_path s.ms_before s.ms_after false q) p1 sa in
+        let p3 = List.fold_left (fun q s -> ent loc s s.ms_path s.ms_before s.ms_after true q) p2
+            (List.rev sb) in
+        if cb = Refl then p3 else K.Pconv (to_kcert loc (mk_sym cb), to_k loc nb, p3))
   end
 
 (* ---------- Règles ---------- *)
@@ -664,10 +783,22 @@ let not_conv g pc loc what a b (na, nb) =
     Loc.error loc "%s « %s », mais le but est « %s » (formes normales différentes : « %s » et « %s »)"
       what sa sb sna snb
 
-let conv_or_error g pc loc what a b =
-  match conv_cert g.g_cv (List.length pc.vars) a b with
-  | Ok c -> c
-  | Error nfs -> not_conv g pc loc what a b nfs
+(* Une preuve de b à partir d'une preuve de a : conversion du noyau, ou,
+   si les formes normales diffèrent, conversions modulo compilées. *)
+let conv_or_error g pc loc what a b : kproof -> kproof =
+  let len = List.length pc.vars in
+  match conv_cert g.g_cv len a b with
+  | Ok Refl -> fun p -> p
+  | Ok c -> fun p -> K.Pconv (to_kcert loc c, to_k loc a, p)
+  | Error ((na, _), (nb, _) as nfs) ->
+      (match modulo_bridge loc a nfs g.g_cv len with
+       | Ok f -> f
+       | Error (ma, mb) ->
+           if g.g_cv.cv_mods = [] then not_conv g pc loc what a b (na, nb)
+           else
+             Loc.error loc "%s « %s », mais le but est « %s » : formes normales différentes même modulo les conversions des formal utilisés (appliquées aux positions logiques seulement : sous ∧, ∨, ⇒, ¬, ∀, ∃) : « %s » et « %s »"
+               what (showp g pc a) (showp g pc b) (showp g pc ma) (showp g pc mb)
+       | exception Too_long -> Loc.error loc "normalisation modulo trop longue (plus de 10 000 pas)")
   | exception Too_long -> Loc.error loc "normalisation trop longue (plus de 100 000 pas)"
 
 let rec prove g pc (goal : tm) (p : proof) : kproof =
@@ -681,13 +812,13 @@ let rec prove g pc (goal : tm) (p : proof) : kproof =
       let ft = ztm ft in
       let c = conv_or_error g pc f.loc "« conv » annonce" ft goal in
       let pq = prove g pc ft q in
-      K.Pconv (to_kcert f.loc c, to_k f.loc ft, pq)
+      c pq
   | PName (x, None, None, None) when find_hyp pc x <> None ->
       let (i, h) = Option.get (find_hyp pc x) in
       if tm_eq h goal then K.Pax i
       else
         let c = conv_or_error g pc loc (Printf.sprintf "l'hypothèse « %s » prouve" x) h goal in
-        K.Pconv (to_kcert loc c, to_k loc h, K.Pax i)
+        c (K.Pax i)
   | PName (x, tys, insts, brs) ->
       if find_hyp pc x <> None then
         Loc.error loc "« %s » est une hypothèse : pas d'instances ni de sous-preuves" x;
@@ -771,7 +902,7 @@ let rec prove g pc (goal : tm) (p : proof) : kproof =
       if not conv_needed && tm_eq concl goal then pr
       else
         let c = conv_or_error g pc loc (Printf.sprintf "« %s » prouve" x) concl goal in
-        K.Pconv (to_kcert loc c, to_k loc concl, pr)
+        c pr
 
 (* La formule prouvée par une sous-preuve, quand elle se lit sans but. *)
 and synth g pc (p : proof) : tm option =

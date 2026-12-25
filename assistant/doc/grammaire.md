@@ -271,6 +271,42 @@ propre. Un axiome sans métavariable s'utilise comme une preuve : `zero_add`.
   minimal. Ainsi `zero = zero` prouvé par `all_E` sur
   `forall f : N -> N, f zero = f zero` est d'ordre minimal (2,1).
 
+## 5 ter. Conversions modulo (dans un `.formal`)
+
+```
+formal LogicAssoc on HA
+
+conv and_assoc (A B C : O) : (A /\ B) /\ C ~> A /\ (B /\ C)
+proof
+  π₁      (* prouve A /\ (B /\ C) sous h : (A /\ B) /\ C *)
+;
+  π₂      (* prouve (A /\ B) /\ C sous h : A /\ (B /\ C) *)
+qed
+```
+
+- `conv nom{params} (métavariables) : φ ~> ψ where garde proof π₁ ; π₂ qed`,
+  φ et ψ des formules. C'est une **équivalence prouvée**, pas une
+  conversion du noyau : elle donne deux théorèmes, `nom_l2r`
+  (h : φ ⊢ ψ) et `nom_r2l` (h : ψ ⊢ φ).
+- Elle est **active dans les formal qui utilisent le fichier** (`uses`,
+  directement ou non), pas dans le fichier qui la déclare. Là, quand une
+  formule doit être convertie en une autre (`conv φ by π`, hypothèse ou
+  conclusion de règle qui n'est pas syntaxiquement le but) et que les
+  formes normales du calcul diffèrent, `sfc` normalise aussi modulo les
+  conversions modulo, orientées de gauche à droite, **aux positions
+  logiques seulement** (sous ∧, ∨, ⇒, ¬, ∀, ∃ ; jamais sous un symbole non
+  logique, un λ ou une variable : A ∧ B ⇔ B ∧ A n'entraîne pas
+  X(A ∧ B) ⊢ X(B ∧ A)).
+- Chaque pas est **compilé en preuve** : au trou, `nom_l2r` ou `nom_r2l` ;
+  au-dessus, les règles de congruence `cong_and_l`, `cong_and_r`,
+  `cong_or_l`, `cong_or_r`, `cong_imp_l` (contravariante), `cong_imp_r`,
+  `cong_all{s}`, `cong_ex{s}`, règles dérivées à prémisses locales ajoutées
+  (et prouvées) dans le premier formal qui déclare des conversions modulo.
+  Le noyau ne voit que des preuves ordinaires.
+- La normalisation suppose les conversions modulo terminantes (10 000 pas
+  au plus) ; la commutativité, qui ne termine pas, n'est pas encore
+  traitée (normalisation AC à venir).
+
 ## 5 bis. Fichier `.translate` (traduction identité)
 
 ```
