@@ -17,7 +17,7 @@ let parse_file (path : string) (text : string) : file =
     lexbuf.Lexing.lex_curr_p <- pos_of t.Lexer.loc;
     t.Lexer.tok in
   match Parser.file next lexbuf with
-  | (kind, fname, on_, parents, decls) -> { path; kind; fname; on_; parents; decls }
+  | (kind, fname, on_, from_, parents, decls) -> { path; kind; fname; on_; from_; parents; decls }
   | exception Parser.Error ->
       let t = toks.(max 0 (!i - 1)) in
       Loc.error t.Lexer.loc "erreur de syntaxe : « %s » inattendu" (Lexer.show t.Lexer.tok)

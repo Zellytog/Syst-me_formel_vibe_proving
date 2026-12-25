@@ -131,6 +131,18 @@ Détails dans `doc/grammaire.md`. En bref :
   comme une règle (`step[k](ih)`), les métavariables restant fixes
   (`Checker/Local.v`). Les déclarations d'un fichier peuvent
   venir dans n'importe quel ordre : `sfc` les trie et refuse les cycles.
+- **`.translate`** (`translate X from T₁ to T₂ transports F₁, …`) : la
+  **traduction identité** de T₁ dans T₂, quand la signature de T₁ est
+  incluse dans celle de T₂ et son ordre au plus celui de T₂. Chaque règle
+  de T₁ (axiome, règle, règle du prélude) doit être une règle de T₂ de même
+  énoncé, ou être prouvée dans le fichier comme règle dérivée de T₂ de
+  même nom et de même énoncé (une **obligation**) ; les définitions δ de
+  T₁ et des formal transportés sont identiques dans T₂ ou ajoutées telles
+  quelles. Les théorèmes des formal `F₁, …` (sur T₁) sont ensuite
+  **revérifiés par le noyau dans T₂**. Le fichier s'utilise comme un formal
+  sur T₂ : `formal G on T₂ uses X`. Exemple : `corpus/ha_to_hau.translate`
+  (HA dans HAU, où la récurrence a une autre forme), utilisé par
+  `corpus/hau_facts.formal`.
 
 ## 4. Écrire des preuves
 
@@ -205,6 +217,13 @@ f.formal:3:7: erreur : la sorte N -> N, de grade (1,0), n'est pas quantifiable �
   définitions δ (acyclicité, pas de symbole défini dans un membre gauche),
   qui ne servent pas à la correction. Un théorème paramétré par des sortes
   n'a pas de `Theorem` Rocq : il n'est vérifié qu'aux instances utilisées.
+- **Traductions identité** : rien de nouveau à croire. Le fichier Rocq
+  d'un `translate` met dans la table de T₂ les obligations puis les
+  **mêmes** règles dérivées que le formal transporté
+  (`ArithBase__t_zero_add`…) ; leur validité dans T₂ est établie par
+  `vm_compute`, et chacune donne un `Theorem` énoncé dans T₂
+  (`zero_add_HAtoHAU`). Le transport se fait par revérification ; un
+  théorème Rocq de transport sans revérification n'est pas fait.
 
 ## 6. Le code
 
@@ -249,12 +268,14 @@ du noyau seul (preuve altérée, variable propre) ; la fraîcheur du corpus
 généré. `corpus/rocq/build.sh` vérifie en plus qu'une preuve altérée dans
 un fichier généré fait échouer sa compilation.
 
-Corpus : 8 fichiers, 17 théorèmes (HA, PA, une extension de signature et
-de théorie, réutilisation par `uses`, règles dérivées paramétrées par une
-sorte, associativité et commutativité de l'addition, 0 · n = 0, élimination
-de la double négation). `sfc corpus` : quelques millisecondes. Rocq : les
-8 fichiers générés (environ 1 300 lignes) compilent en 3 à 4 s, dont
-0,25 s de démarrage de Rocq par fichier ; `./check.sh` prend environ 5 s.
+Corpus : 11 fichiers, 22 théorèmes propres (HA, PA, une extension de
+signature et de théorie, réutilisation par `uses`, règles dérivées
+paramétrées par une sorte ou à prémisses locales, associativité et
+commutativité de l'addition, 0 · n = 0, élimination de la double négation,
+traduction identité de HA dans HAU avec les 14 théorèmes de ArithBase
+transportés). `sfc corpus` : quelques millisecondes. Rocq : les 11
+fichiers générés (environ 1 700 lignes) compilent en 4 à 5 s, dont 0,25 s
+de démarrage de Rocq par fichier ; `./check.sh` prend environ 6 s.
 Mesures du noyau (phase 4) : `bench/run.sh` ; `vm_compute` est 7 à 70 fois
 plus lent que le noyau extrait.
 
@@ -265,8 +286,11 @@ plus lent que le noyau extrait.
   confluentes et terminantes (100 000 pas au plus).
 - Les preuves du noyau portent les instances complètes et les certificats
   les termes intermédiaires : leur taille croît vite avec les calculs.
-- Après la preuve de concept (phase 9 de la feuille de route) : théorème
-  de traduction et interprétations entre théories, conservativité des
+- Traductions : seulement l'identité (mêmes noms de symboles et de règles ;
+  une règle de même nom et d'énoncé différent est refusée). Après la
+  preuve de concept (phase 9 de la feuille de route) : fichiers `modulo`,
+  symboles envoyés sur des termes, traductions par graphes entre théories
+  éloignées, conservativité des
   `formal` certifiée, monotonicité en (n,p), conditions de bord sur les
   schémas (mathématiques à rebours), constructeurs de sortes, sous-types
   et quotients, définitions par description.

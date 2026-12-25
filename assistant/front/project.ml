@@ -56,7 +56,22 @@ and proof_report = {
   pf_size : int;                 (* nombre de nœuds de la preuve du noyau *)
 }
 
-type info = ISig of sig_info | ITheory of theory_info | IFormal of formal_info
+(* Un fichier translate T₁ → T₂ (traduction identité, I2′) : un formal sur
+   T₂ dont les théorèmes propres comprennent les obligations (les règles de
+   T₁ absentes de T₂, prouvées dans T₂), suivi des théorèmes des formal
+   transportés, revérifiés dans T₂. *)
+type translate_info = {
+  tr_fi : formal_info;               (* vu comme un formal sur T₂ *)
+  tr_from : theory_info;
+  tr_transported : string list;      (* les formal transportés *)
+  tr_entries : (string * K.dentry) list;   (* les entrées transportées *)
+  tr_obligations : string list;      (* les règles de T₁ prouvées ici *)
+  tr_added : symdecl list;           (* définitions de T₁ ajoutées à T₂ *)
+}
+
+type info =
+  | ISig of sig_info | ITheory of theory_info | IFormal of formal_info
+  | ITranslate of translate_info
 
 type project = {
   files : file list;
@@ -151,6 +166,7 @@ let get_theory infos (l, x) =
 let get_formal infos (l, x) =
   match Hashtbl.find_opt infos x with
   | Some (IFormal f) -> f
+  | Some (ITranslate t) -> t.tr_fi
   | Some _ -> Loc.error l "« %s » n'est pas un fichier formal" x
   | None -> Loc.error l "fichier formal inconnu « %s »" x
 
@@ -277,8 +293,7 @@ let elab_theory infos (f : file) : theory_info =
     ti_classical = classical; ti_defs = defs @ own_defs; ti_deltas = deltas @ own_deltas;
     ti_rules = rules @ own_rules; ti_env = env; ti_items = items }
 
-let elab_formal infos (f : file) : formal_info =
-  let name = snd f.fname in
+let rec elab_formal infos (f : file) : formal_info =
   let th = get_theory infos (Option.get f.on_) in
   let used = List.map (get_formal infos) f.parents in
   List.iter2
@@ -286,6 +301,10 @@ let elab_formal infos (f : file) : formal_info =
        if not (List.mem u.fi_theory.ti_name th.ti_anc) then
          Loc.error l "%s est sur la théorie %s, qui n'est pas incluse dans %s" x u.fi_theory.ti_name th.ti_name)
     used f.parents;
+  elab_formal_in f th used
+
+and elab_formal_in (f : file) th used : formal_info =
+  let name = snd f.fname in
   let env = copy_env th.ti_env in
   List.iter (fun u ->
       (* seuls les ajouts du formal utilisé : ses définitions et théorèmes *)
@@ -366,6 +385,109 @@ let elab_formal infos (f : file) : formal_info =
     fi_thms = thms @ own_thms; fi_own_defs = own_defs; fi_own_thms = own_thms; fi_env = env;
     fi_dentries = used_entries @ List.rev !own_entries; fi_proofs = List.rev !reports }
 
+(* ---------- Fichiers translate (traduction identité) ---------- *)
+
+let order_le (n1, p1) (n2, p2) =
+  let le a b = match a, b with
+    | _, K.Omega -> true | K.Omega, K.Fin _ -> false | K.Fin a, K.Fin b -> a <= b in
+  le n1 n2 && le p1 p2
+
+(* La forme d'une règle dérivée vue comme règle : prémisses H puis L,
+   comme loc_rrule dans Kernel.v. *)
+let dshape (d : K.dtemplate) =
+  (d.K.dt_arity, d.K.dt_guards, d.K.dt_ctx,
+   List.map (fun h -> { K.tp_ext = []; tp_hyps = []; tp_goal = h }) d.K.dt_hyps
+   @ List.map snd d.K.dt_lprems,
+   d.K.dt_concl)
+
+let rshape (r : K.rtemplate) = (r.K.rt_arity, r.K.rt_guards, r.K.rt_ctx, r.K.rt_prems, r.K.rt_concl)
+
+let elab_translate infos (f : file) : translate_info =
+  let name = snd f.fname in
+  let l0 = fst f.fname in
+  let t1 = get_theory infos (Option.get f.from_) in
+  let t2 = get_theory infos (Option.get f.on_) in
+  (* 1. la signature et l'ordre de T₁ sont inclus dans ceux de T₂ *)
+  if not (List.mem t1.ti_sig.si_name t2.ti_sig.si_anc) then
+    Loc.error l0 "la signature %s de %s n'est pas incluse dans %s, celle de %s"
+      t1.ti_sig.si_name t1.ti_name t2.ti_sig.si_name t2.ti_name;
+  if not (order_le t1.ti_order t2.ti_order) then
+    Loc.error l0 "l'ordre %s de %s dépasse l'ordre %s de %s" (Sorts.show_order t1.ti_order)
+      t1.ti_name (Sorts.show_order t2.ti_order) t2.ti_name;
+  let transported = List.map (fun (l, x) ->
+      let u = get_formal infos (l, x) in
+      if not (List.mem u.fi_theory.ti_name t1.ti_anc) then
+        Loc.error l "%s est sur la théorie %s, qui n'est pas incluse dans %s"
+          x u.fi_theory.ti_name t1.ti_name;
+      u) f.parents in
+  (* 2. les définitions δ de T₁ et des formal transportés : identiques dans
+     T₂, ou ajoutées (une définition n'a rien à prouver) *)
+  let (_, ct2, rt2) = theory_tables t2 in
+  let defs1 = List.fold_left (fun acc u -> union (fun d -> d.sdecl.K.sd_name) acc u.fi_defs)
+      t1.ti_defs transported in
+  let deltas1 = List.fold_left (fun acc u -> union (fun c -> c.K.ct_name) acc u.fi_deltas)
+      t1.ti_deltas transported in
+  let added = List.filter (fun d ->
+      let x = d.sdecl.K.sd_name in
+      let delta = List.find (fun c -> c.K.ct_name = x) deltas1 in
+      match Hashtbl.find_opt t2.ti_env.syms x with
+      | None -> true
+      | Some d2 ->
+          let same_delta = List.exists (fun c -> c = delta) ct2 in
+          if d2.sdecl <> d.sdecl || not same_delta then
+            Loc.error l0 "la définition « %s » de %s n'est pas celle de %s" x d.sorigin t2.ti_name;
+          false) defs1 in
+  let added_deltas = List.map (fun d ->
+      List.find (fun c -> c.K.ct_name = d.sdecl.K.sd_name) deltas1) added in
+  let imported = { fi_name = name; fi_path = f.path; fi_theory = t2; fi_defs = added;
+                   fi_deltas = added_deltas; fi_thms = []; fi_own_defs = []; fi_own_thms = [];
+                   fi_env = t2.ti_env; fi_dentries = []; fi_proofs = [] } in
+  (* 3. le fichier lui-même : un formal sur T₂ (obligations, lemmes) *)
+  let fi = elab_formal_in f t2 [imported] in
+  let own = List.map (fun (x, e) -> (x, K.dentry_t e)) fi.fi_dentries in
+  (* 4. les obligations : chaque règle de T₁ est une règle de T₂, ou une
+     règle dérivée du fichier de même énoncé *)
+  let (_, _, rt1) = theory_tables t1 in
+  let obligations = List.filter_map (fun (r : K.rtemplate) ->
+      let x = r.K.rt_name in
+      match List.find_opt (fun r2 -> r2.K.rt_name = x) rt2 with
+      | Some r2 ->
+          if r2 <> r then
+            Loc.error l0 "la règle « %s » n'a pas le même énoncé dans %s et dans %s (le renommage n'est pas encore possible)"
+              x t1.ti_name t2.ti_name;
+          None
+      | None ->
+          (match List.assoc_opt x own with
+           | None ->
+               Loc.error l0 "obligation : la règle « %s » de %s n'est pas une règle de %s ; la prouver ici (rule %s … proof … qed)"
+                 x t1.ti_name t2.ti_name x
+           | Some d ->
+               if dshape d <> rshape r then
+                 (let t = List.find (fun (t : thm) -> t.th_name = x) fi.fi_own_thms in
+                  Loc.error t.th_loc "« %s » n'a pas l'énoncé de la règle « %s » de %s (mêmes métavariables, dans le même ordre, mêmes prémisses et conclusion)"
+                    x x t1.ti_name);
+               Some x)) rt1 in
+  (* 5. les entrées transportées, revérifiées dans T₂ *)
+  let (n, p) = t2.ti_order in
+  let (tbl, ct, rt) = formal_tables fi in
+  let entries = List.fold_left (fun acc u -> union fst acc u.fi_dentries) [] transported in
+  let ds = ref (List.rev_map snd fi.fi_dentries) in
+  List.iter (fun (x, e) ->
+      if List.mem_assoc x own then
+        Loc.error l0 "« %s » est à la fois un théorème transporté et un théorème de %s" x name;
+      (match e with
+       | K.Dchecked d ->
+           if not (K.entry_ok n p tbl ct (K.rules_of n p tbl ct rt !ds) d) then
+             Loc.error l0 "le théorème « %s » ne se revérifie pas dans %s" x t2.ti_name
+       | K.Dlazy _ -> ());
+      ds := e :: !ds) entries;
+  if not (K.valid_b n p tbl ct rt !ds) then
+    raise (Kernel_disagrees (l0, "la table des théorèmes de " ^ name));
+  let thms = List.fold_left (fun acc u -> union (fun t -> t.th_name) acc u.fi_thms) [] transported in
+  let fi = { fi with fi_thms = fi.fi_thms @ thms; fi_dentries = fi.fi_dentries @ entries } in
+  { tr_fi = fi; tr_from = t1; tr_transported = List.map snd f.parents; tr_entries = entries;
+    tr_obligations = obligations; tr_added = added }
+
 (* ---------- Confrontation avec le noyau extrait ---------- *)
 
 let kernel_check (i : info) =
@@ -382,7 +504,7 @@ let kernel_check (i : info) =
               if r.K.rt_arity = 0 && not (K.krule_ok n p tbl rt x) then
                 raise (Kernel_disagrees (Loc.dummy, "règle " ^ x)))
         ti.ti_items
-  | IFormal fi ->
+  | IFormal fi | ITranslate { tr_fi = fi; _ } ->
       let (n, p) = fi.fi_theory.ti_order in
       let (tbl, ct, _) = formal_tables fi in
       List.iter (fun (x, d) ->
@@ -395,7 +517,7 @@ let kernel_check (i : info) =
 (* ---------- Chargement ---------- *)
 
 let source_ext p =
-  List.exists (Filename.check_suffix p) [".sig"; ".theory"; ".formal"]
+  List.exists (Filename.check_suffix p) [".sig"; ".theory"; ".formal"; ".translate"]
 
 let expand_paths paths =
   List.concat_map (fun p ->
@@ -418,7 +540,8 @@ let load (paths : string list) : project =
       match Hashtbl.find_opt byname x with
       | Some g -> Loc.error l "« %s » est déjà déclaré dans %s" x g.path
       | None -> Hashtbl.replace byname x f) files;
-  let deps f = (match f.on_ with Some n -> [n] | None -> []) @ f.parents in
+  let deps f = (match f.on_ with Some n -> [n] | None -> [])
+               @ (match f.from_ with Some n -> [n] | None -> []) @ f.parents in
   List.iter (fun f -> List.iter (fun (l, x) ->
       if not (Hashtbl.mem byname x) then Loc.error l "« %s » introuvable" x) (deps f)) files;
   let nodes = List.map (fun f -> (snd f.fname, fst f.fname, List.map snd (deps f))) files in
@@ -429,7 +552,8 @@ let load (paths : string list) : project =
       let i = match f.kind with
         | KSig -> ISig (elab_sig infos f)
         | KTheory -> ITheory (elab_theory infos f)
-        | KFormal -> IFormal (elab_formal infos f) in
+        | KFormal -> IFormal (elab_formal infos f)
+        | KTranslate -> ITranslate (elab_translate infos f) in
       kernel_check i;
       Hashtbl.replace infos x i) order_;
   { files; infos; order_ }

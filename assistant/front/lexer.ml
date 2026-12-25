@@ -9,7 +9,7 @@ type tok = { tok : token; loc : Loc.t }
 
 let keywords = [
   "sig", SIG; "theory", THEORY; "formal", FORMAL; "extends", EXTENDS; "on", ON;
-  "uses", USES; "sort", SORT; "symbol", SYMBOL; "conv", CONV; "where", WHERE;
+  "uses", USES; "translate", TRANSLATE; "from", FROM; "to", TO; "transports", TRANSPORTS; "sort", SORT; "symbol", SYMBOL; "conv", CONV; "where", WHERE;
   "order", ORDER; "logic", LOGIC; "def", DEF; "axiom", AXIOM; "rule", RULE;
   "theorem", THEOREM; "proof", PROOF; "qed", QED; "forall", FORALL;
   "exists", EXISTS; "fun", FUN; "by", BY; "True", TRUE; "False", FALSE ]

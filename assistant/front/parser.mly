@@ -28,6 +28,7 @@ let rec binders_of (t : term) : name list =
 
 %token <string> IDENT
 %token <int> INT
+%token TRANSLATE FROM TO TRANSPORTS
 %token SIG THEORY FORMAL EXTENDS ON USES SORT SYMBOL CONV WHERE ORDER LOGIC
 %token DEF AXIOM RULE THEOREM PROOF QED FORALL EXISTS FUN BY TRUE FALSE
 %token LPAREN LPAREN_ARGS RPAREN LBRACK RBRACK LBRACE RBRACE
@@ -44,7 +45,7 @@ let rec binders_of (t : term) : name list =
 %token DEFEQ      (* := *)
 %token EOF
 
-%start <Ast.kind * Ast.name * Ast.name option * Ast.name list * Ast.decl list> file
+%start <Ast.kind * Ast.name * Ast.name option * Ast.name option * Ast.name list * Ast.decl list> file
 
 %%
 
@@ -53,15 +54,17 @@ let rec binders_of (t : term) : name list =
 
 file:
   | h = header ds = decl* EOF
-    { let (k, n, o, ps) = h in (k, n, o, ps, ds) }
+    { let (k, n, o, fr, ps) = h in (k, n, o, fr, ps, ds) }
 
 header:
   | SIG n = ident ps = loption(preceded(EXTENDS, names))
-    { (KSig, n, None, ps) }
+    { (KSig, n, None, None, ps) }
   | THEORY n = ident ON s = ident ps = loption(preceded(EXTENDS, names))
-    { (KTheory, n, Some s, ps) }
+    { (KTheory, n, Some s, None, ps) }
   | FORMAL n = ident ON t = ident ps = loption(preceded(USES, names))
-    { (KFormal, n, Some t, ps) }
+    { (KFormal, n, Some t, None, ps) }
+  | TRANSLATE n = ident FROM t1 = ident TO t2 = ident ps = loption(preceded(TRANSPORTS, names))
+    { (KTranslate, n, Some t2, Some t1, ps) }
 
 names: l = separated_nonempty_list(COMMA, ident) { l }
 

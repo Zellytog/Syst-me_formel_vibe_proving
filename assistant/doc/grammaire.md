@@ -73,7 +73,7 @@ front-end (`sfc`, phase 5) :
 - **Paramètres de sorte omis** : `add(m, n)`, `rec(z, k r. succ(r), n)` ;
   ils sont inférés par unification. Un paramètre qu'aucun argument ne
   détermine doit être donné (« sorte non déterminée »).
-- **Mots réservés** : `sig theory formal extends on uses sort symbol conv
+- **Mots réservés** : `sig theory formal translate extends on uses from to transports sort symbol conv
   where order logic def axiom rule theorem proof qed forall exists fun by
   True False`.
 - Les identificateurs commencent par une lettre (ou un caractère non
@@ -270,6 +270,43 @@ propre. Un axiome sans métavariable s'utilise comme une preuve : `zero_add`.
   doivent exister à l'ordre de la théorie, et leurs sortes donnent l'ordre
   minimal. Ainsi `zero = zero` prouvé par `all_E` sur
   `forall f : N -> N, f zero = f zero` est d'ordre minimal (2,1).
+
+## 5 bis. Fichier `.translate` (traduction identité)
+
+```
+translate HAtoHAU from HA to HAU transports ArithBase
+
+rule induction (P : [N] -> O) (t : N) :
+  base : |- P(zero) ;
+  step : [n : N] P(n) |- P(succ(n))
+  ==> P(t)
+proof
+  all_E{N}[n. P(n), t](ind_univ[k. P(k)](base, \n h. step[n](h)))
+qed
+```
+
+- En-tête : `translate X from T₁ to T₂ transports F₁, …` (`transports`
+  optionnel). La signature de T₁ doit être incluse dans celle de T₂
+  (`extends`), et l'ordre de T₁ au plus celui de T₂.
+- Le corps est celui d'un `formal` sur T₂ (définitions, théorèmes, règles
+  dérivées), avec en plus les définitions δ de T₁ et des formal transportés
+  qui manquent à T₂, ajoutées telles quelles (une définition de même nom
+  doit être identique).
+- **Obligations.** Chaque règle de T₁ (prélude compris) est une règle de
+  T₂ de même nom et de même énoncé, ou est prouvée dans le fichier par une
+  règle dérivée (ou un théorème) de même nom et de même énoncé : mêmes
+  métavariables dans le même ordre, mêmes prémisses (les hypothèses d'un
+  théorème comptent comme prémisses sans variable propre, avant les
+  prémisses locales), même conclusion. Une règle de même nom et d'énoncé
+  différent dans T₂ est refusée.
+- **Transport.** Les règles dérivées des formal `Fᵢ` (sur T₁ ou une théorie
+  incluse dans T₁, avec celles qu'ils utilisent) sont revérifiées par le
+  noyau dans T₂, après les obligations ; elles gardent leur nom.
+- Le fichier s'utilise comme un formal sur T₂ : `formal G on T₂ uses X`
+  voit ses définitions, ses obligations et les théorèmes transportés.
+- Fichier Rocq : `translate_X.v`, dont la table contient les obligations
+  puis les mêmes `dtemplate` que les formal transportés ; un `Theorem`
+  `y_X` par théorème transporté, énoncé dans T₂.
 
 ## 6. Ordre (n,p)
 

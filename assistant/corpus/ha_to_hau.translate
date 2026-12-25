@@ -1,0 +1,14 @@
+(* Traduction identité de HA dans HAU (I2′). Les règles de HA absentes de
+   HAU sont des obligations, prouvées ici comme règles dérivées de HAU ;
+   la définition le de HA est ajoutée telle quelle. Les théorèmes de
+   ArithBase sont ensuite revérifiés par le noyau dans HAU. *)
+translate HAtoHAU from HA to HAU transports ArithBase
+
+(* Obligation : la récurrence de HA, à partir de celle de HAU. *)
+rule induction (P : [N] -> O) (t : N) :
+  base : |- P(zero) ;
+  step : [n : N] P(n) |- P(succ(n))
+  ==> P(t)
+proof
+  all_E{N}[n. P(n), t](ind_univ[k. P(k)](base, \n h. step[n](h)))
+qed

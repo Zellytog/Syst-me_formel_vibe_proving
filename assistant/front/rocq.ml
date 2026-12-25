@@ -325,12 +325,22 @@ let safe s =
       if c = '*' && i + 1 < String.length s && s.[i + 1] = ')' then Buffer.add_char b ' ') s;
   Buffer.contents b
 
-let gen_formal (f : formal_info) used =
+(* tr : pour un fichier translate, la théorie source et les théorèmes
+   transportés (qui reçoivent aussi un Theorem, énoncé dans T₂). *)
+let gen_formal ?tr (f : formal_info) deps =
   let th = f.fi_theory in
-  let deps = module_name Ast.KTheory th.ti_name :: List.map (module_name Ast.KFormal) used in
   let b = header f.fi_path deps in
   let x = f.fi_name and tx = th.ti_name in
-  Buffer.add_string b (Printf.sprintf "\n(** * Fichier formal %s, sur %s *)\n\n" x tx);
+  (match tr with
+   | None -> Buffer.add_string b (Printf.sprintf "\n(** * Fichier formal %s, sur %s *)\n\n" x tx)
+   | Some (t1, transported, obligations) ->
+       Buffer.add_string b
+         (Printf.sprintf "\n(** * Traduction identité %s : de %s vers %s *)\n\n" x t1 tx);
+       comment b (Printf.sprintf "Obligations (règles de %s prouvées dans %s) : %s.\n    Formal transportés, revérifiés dans %s : %s."
+                    t1 tx (match obligations with [] -> "aucune" | l -> String.concat ", " l)
+                    tx (match transported with [] -> "aucun" | l -> String.concat ", " l));
+       Buffer.add_string b "\n");
+  let transported_thm y = tr <> None && not (List.exists (fun (t : Elab.thm) -> t.Elab.th_name = y) f.fi_own_thms) in
   List.iter (fun (y, d) ->
       comment b (Printf.sprintf "définition %s : un symbole et sa conversion δ" y);
       def b (ident x "s" y) "sdecl" (sdecl d.Elab.d_sym);
@@ -371,20 +381,23 @@ let gen_formal (f : formal_info) used =
   Buffer.add_string b (Printf.sprintf "Definition %s__provable := tprovable %s.\n\n" x args);
   let ne = List.length entries in
   List.iteri (fun i (y, e) ->
-      if List.mem y own then
+      if List.mem y own || transported_thm y then
         match e with
         | K.Dchecked d when d.K.dt_lprems <> [] ->
             (* règle dérivée : admissible (chkL_admissible), pas un énoncé tprovable *)
             ignore d
         | K.Dchecked _ ->
             let k = ne - 1 - i in
-            let t = List.find (fun (t : Elab.thm) -> t.Elab.th_name = y) f.fi_own_thms in
-            let id = ident x "t" y in
-            comment b (safe (stmt_string t));
+            let t = List.find (fun (t : Elab.thm) -> t.Elab.th_name = y) f.fi_thms in
+            let id = ident t.Elab.th_origin "t" y in
+            let tname = if transported_thm y then y ^ "_" ^ x else y in
+            comment b (safe ((if transported_thm y then "transporté de " ^ t.Elab.th_origin ^ " : " else "")
+                             ^ stmt_string t));
+
             let stmt = App (x ^ "__provable",
                             [ List (List.map sspec t.Elab.th_ctx); List (List.map rtm t.Elab.th_hyps);
                               rtm t.Elab.th_concl ]) in
-            let pre = Printf.sprintf "Theorem %s :\n  " (thm_ident y) in
+            let pre = Printf.sprintf "Theorem %s :\n  " (thm_ident tname) in
             Buffer.add_string b
               (Printf.sprintf
                  "%s%s.\nProof. exact (Kernel.valid_provable %s %s__derived %d %s %s__valid Logic.eq_refl Logic.eq_refl). Qed.\n\n"
@@ -402,6 +415,15 @@ let file_of_info (p : project) name =
    écrits, dans l'ordre de compilation. *)
 let generate ~(dir : string) ~(sf : string) (p : project) : string list =
   if not (Sys.file_exists dir) then Sys.mkdir dir 0o755;
+  let modof y = module_name (file_of_info p y).Ast.kind y in
+  (* les modules à importer : la théorie, les fichiers utilisés, puis tous
+     ceux d'où viennent les définitions et les théorèmes des tables *)
+  let formal_deps (fi : formal_info) first =
+    let origins = List.map (fun d -> d.Elab.sorigin) fi.fi_defs
+                  @ List.map (fun (t : Elab.thm) -> t.Elab.th_origin) fi.fi_thms in
+    let l = first @ List.map modof origins in
+    let l = List.filter (fun m -> m <> modof fi.fi_name) l in
+    List.fold_left (fun acc m -> if List.mem m acc then acc else acc @ [m]) [] l in
   let written = List.map (fun x ->
       let f = file_of_info p x in
       let parents = List.map snd f.Ast.parents in
@@ -409,7 +431,13 @@ let generate ~(dir : string) ~(sf : string) (p : project) : string list =
         match Hashtbl.find p.infos x with
         | ISig s -> (module_name Ast.KSig x, gen_sig s parents)
         | ITheory t -> (module_name Ast.KTheory x, gen_theory t parents)
-        | IFormal fi -> (module_name Ast.KFormal x, gen_formal fi parents) in
+        | IFormal fi ->
+            (modof x, gen_formal fi (formal_deps fi (modof fi.fi_theory.ti_name :: List.map modof parents)))
+        | ITranslate t ->
+            let fi = t.tr_fi in
+            (modof x, gen_formal ~tr:(t.tr_from.ti_name, t.tr_transported, t.tr_obligations) fi
+               (formal_deps fi (modof fi.fi_theory.ti_name :: modof t.tr_from.ti_name
+                                :: List.map modof parents))) in
       let path = Filename.concat dir (m ^ ".v") in
       let oc = open_out path in
       output_string oc content; close_out oc;

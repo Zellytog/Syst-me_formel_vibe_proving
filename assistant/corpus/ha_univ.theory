@@ -1,0 +1,18 @@
+(* Une variante de HA : la récurrence y est donnée sous forme universelle
+   (conclusion ∀n. P(n)), et le prédicat le n'y est pas défini. HA n'est
+   donc pas incluse dans HAU : HA se traduit dans HAU par le fichier
+   ha_to_hau.translate. *)
+theory HAU on Arith
+order (2, 1)
+logic intuitionistic
+
+def add (m n : N) : N := rec{N}(m, k r. succ(r), n)
+def mul (m n : N) : N := rec{N}(zero, k r. add(r, m), n)
+
+axiom succ_neq_zero : forall n : N, ~ (succ(n) = zero)
+axiom succ_inj : forall m n : N, succ(m) = succ(n) -> m = n
+
+rule ind_univ (P : [N] -> O) :
+  |- P(zero) ;
+  [n : N] P(n) |- P(succ(n))
+  ==> forall n : N, P(n)

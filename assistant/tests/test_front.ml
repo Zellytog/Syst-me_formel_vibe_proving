@@ -295,6 +295,34 @@ proof all_E[f. f zero = f zero, fun x : N. zero](tf) qed
    expect_error "règle prouvée dans une théorie" [arith; ha (ind ^
      "rule bad (P : [N] -> O) : base : |- P(zero) ==> P(zero)\nproof base qed\n")]
      "règle prouvée dans une théorie");
+  (* traductions identité (I2′) *)
+  (let ind = "rule induction (P : [N] -> O) (t : N) :\n  |- P(zero) ; [n : N] P(n) |- P(succ(n)) ==> P(t)\n" in
+   let hau extra = ("hau.theory", "theory HAU on Arith\norder (2, 1)\nlogic intuitionistic\n" ^
+     "rule ind_univ (P : [N] -> O) : |- P(zero) ; [n : N] P(n) |- P(succ(n)) ==> forall n : N, P(n)\n" ^ extra) in
+   let base = ("b.formal", "formal B on HA\ntheorem t : forall n : N, n = n\nproof all_I(\\n. eq_refl) qed\n") in
+   let tr body = ("t.translate", "translate X from HA to HAU transports B\n" ^ body) in
+   let ob = "rule induction (P : [N] -> O) (t : N) :\n  base : |- P(zero) ; step : [n : N] P(n) |- P(succ(n)) ==> P(t)\nproof all_E{N}[n. P(n), t](ind_univ[k. P(k)](base, \\n h. step[n](h))) qed\n" in
+   expect_ok "traduction identité" [arith; ha ind; hau ""; base; tr ob;
+       ("u.formal", "formal U on HAU uses X\ntheorem u : zero = zero\nproof all_E[k. k = k, zero](t) qed\n")]
+     (fun p -> match Hashtbl.find p.Project.infos "X" with
+        | Project.ITranslate t -> t.Project.tr_obligations = ["induction"] && List.length t.Project.tr_entries = 1
+        | _ -> false);
+   expect_error "traduction : obligation manquante" [arith; ha ind; hau ""; base; tr ""] "obligation";
+   expect_error "traduction : obligation d'un autre énoncé" [arith; ha ind; hau ""; base;
+       tr "rule induction (P : [N] -> O) : base : |- P(zero) ==> P(zero)\nproof base qed\n"]
+     "n'a pas l'énoncé";
+   expect_error "traduction : règle de même nom, autre énoncé" [arith; ha ind;
+       hau "axiom induction : zero = zero\n"; base; tr ""]
+     "pas le même énoncé";
+   expect_error "traduction : définition différente" [arith; ha (ind ^ "def two : N := succ(succ(zero))\n");
+       hau "def two : N := succ(zero)\n"; base; tr ob]
+     "n'est pas celle de";
+   expect_error "traduction : ordre trop grand" [arith; ha ind;
+       ("hau.theory", "theory HAU on Arith\norder (1, 1)\nlogic intuitionistic\n"); base; tr ""]
+     "dépasse l'ordre";
+   expect_error "traduction : formal d'une autre théorie" [arith; ha ind; hau "";
+       ("c.formal", "formal C on HAU\n"); ("t.translate", "translate X from HA to HAU transports C\n")]
+     "n'est pas incluse dans HA");
   (* le noyau seul : une prémisse locale ne prouve que sa propre conclusion *)
   (let tbl = List.map (fun (n, sp) -> { K.sd_name = n; sd_arity = 0; sd_guards = []; sd_spec = sp })
        [("zero", K.SSpec ([], K.SB "N")); ("succ", K.SSpec ([K.SSpec ([], K.SB "N")], K.SB "N"))] in

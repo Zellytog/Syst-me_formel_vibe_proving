@@ -8,6 +8,34 @@ let pr = Printf.printf
 
 let order_str (n, p) = Printf.sprintf "(%d,%d)" n p
 
+let report_formal (f : formal_info) =
+    List.iter (fun (x, d) -> pr "  def %s : ordre minimal %s\n" x (order_str d.Elab.d_order))
+      f.fi_own_defs;
+    List.iter (fun (t : Elab.thm) ->
+        let (hyps, concl) = t.th_stmt in
+        let ctx = match t.th_ctxsurf with
+          | [] -> ""
+          | c -> "[" ^ String.concat ", " (List.map (fun ((_, x), ty) -> x ^ " : " ^ Pp.ty ty) c) ^ "] " in
+        let hs = match hyps with
+          | [] -> if ctx = "" then "" else "|- "
+          | _ -> String.concat ", " (List.mapi (fun i (_, h) ->
+              List.nth t.th_hypnames i ^ " : " ^ Pp.term h) hyps) ^ " |- " in
+        let mv = match t.th_mvsurf with [] -> "" | b -> " " ^ Pp.binders b in
+        let ps = match t.th_pnames with [] -> "" | l -> "{" ^ String.concat ", " l ^ "}" in
+        let r = List.assoc t.th_name f.fi_proofs in
+        let (kw, ctx, hs) = match t.th_lprems with
+          | [] -> ("theorem", ctx, hs)
+          | _ ->
+              let (_, lps) = List.split t.th_lprems in
+              ignore lps;
+              ("rule", "", String.concat " ; " (List.map fst t.th_lprems) ^ " ==> ") in
+        pr "  %s %s%s%s : %s%s%s\n      ordre minimal %s (énoncé %s) ; preuve de %d nœud(s), %s\n"
+          kw t.th_name ps mv ctx hs (Pp.term concl) (order_str r.pf_order) (order_str t.th_order)
+          r.pf_size
+          (if r.pf_checked then "vérifiée par le noyau"
+           else "vérifiée par le noyau à chaque instance de sortes"))
+      f.fi_own_thms
+
 let report (p : project) =
   List.iter (fun x ->
       match Hashtbl.find p.infos x with
@@ -30,32 +58,18 @@ let report (p : project) =
             t.ti_items
       | IFormal f ->
           pr "formal %s (%s) : sur %s\n" f.fi_name f.fi_path f.fi_theory.ti_name;
-          List.iter (fun (x, d) -> pr "  def %s : ordre minimal %s\n" x (order_str d.Elab.d_order))
-            f.fi_own_defs;
-          List.iter (fun (t : Elab.thm) ->
-              let (hyps, concl) = t.th_stmt in
-              let ctx = match t.th_ctxsurf with
-                | [] -> ""
-                | c -> "[" ^ String.concat ", " (List.map (fun ((_, x), ty) -> x ^ " : " ^ Pp.ty ty) c) ^ "] " in
-              let hs = match hyps with
-                | [] -> if ctx = "" then "" else "|- "
-                | _ -> String.concat ", " (List.mapi (fun i (_, h) ->
-                    List.nth t.th_hypnames i ^ " : " ^ Pp.term h) hyps) ^ " |- " in
-              let mv = match t.th_mvsurf with [] -> "" | b -> " " ^ Pp.binders b in
-              let ps = match t.th_pnames with [] -> "" | l -> "{" ^ String.concat ", " l ^ "}" in
-              let r = List.assoc t.th_name f.fi_proofs in
-              let (kw, ctx, hs) = match t.th_lprems with
-                | [] -> ("theorem", ctx, hs)
-                | _ ->
-                    let (_, lps) = List.split t.th_lprems in
-                    ignore lps;
-                    ("rule", "", String.concat " ; " (List.map fst t.th_lprems) ^ " ==> ") in
-              pr "  %s %s%s%s : %s%s%s\n      ordre minimal %s (énoncé %s) ; preuve de %d nœud(s), %s\n"
-                kw t.th_name ps mv ctx hs (Pp.term concl) (order_str r.pf_order) (order_str t.th_order)
-                r.pf_size
-                (if r.pf_checked then "vérifiée par le noyau"
-                 else "vérifiée par le noyau à chaque instance de sortes"))
-            f.fi_own_thms)
+          report_formal f
+      | ITranslate t ->
+          let f = t.tr_fi in
+          pr "translate %s (%s) : de %s vers %s\n" f.fi_name f.fi_path t.tr_from.ti_name f.fi_theory.ti_name;
+          if t.tr_added <> [] then
+            pr "  définitions ajoutées : %s\n"
+              (String.concat ", " (List.map (fun d ->
+                   d.Elab.sdecl.K.sd_name ^ " (" ^ d.Elab.sorigin ^ ")") t.tr_added));
+          report_formal f;
+          pr "  obligations prouvées : %s\n" (match t.tr_obligations with [] -> "aucune" | l -> String.concat ", " l);
+          pr "  transportés de %s, revérifiés dans %s : %d théorème(s)\n"
+            (String.concat ", " t.tr_transported) f.fi_theory.ti_name (List.length t.tr_entries))
     p.order_
 
 let usage () =
@@ -93,7 +107,7 @@ let run () =
     end;
     report p;
     let nthm = Hashtbl.fold (fun _ i acc -> match i with
-        | IFormal f -> acc + List.length f.fi_proofs | _ -> acc) p.infos 0 in
+        | IFormal f | ITranslate { tr_fi = f; _ } -> acc + List.length f.fi_proofs | _ -> acc) p.infos 0 in
     pr "%d fichier(s) vérifié(s), %d théorème(s) prouvé(s).\n" (List.length p.order_) nthm
   with
   | Loc.Error (l, msg) ->

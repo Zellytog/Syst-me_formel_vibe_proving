@@ -1,0 +1,13 @@
+(* Un formal sur HAU qui réutilise ArithBase, transporté par HAtoHAU. *)
+formal HAUFacts on HAU uses HAtoHAU
+
+theorem add_zero_zero : add(zero, zero) = zero
+proof
+  all_E[k. add(zero, k) = k, zero](zero_add)
+qed
+
+(* le vient de HA, ajoutée par la traduction. *)
+theorem le_zero : forall n : N, le(zero, n)
+proof
+  all_I(\n. ex_I[k. add(zero, k) = n, n](all_E[k. add(zero, k) = k, n](zero_add)))
+qed

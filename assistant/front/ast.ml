@@ -73,15 +73,17 @@ type decl =
                guards : guard list; rproof : proof option }
   | DTheorem of theorem_r
 
-type kind = KSig | KTheory | KFormal
+type kind = KSig | KTheory | KFormal | KTranslate
 
 type file = {
   path : string;
   kind : kind;
   fname : name;              (* le nom déclaré : sig Arith *)
-  on_ : name option;         (* theory … on S ; formal … on T *)
-  parents : name list;       (* extends (sig, theory) ou uses (formal) *)
+  on_ : name option;         (* theory … on S ; formal … on T ; translate … to T₂ *)
+  from_ : name option;       (* translate … from T₁ *)
+  parents : name list;       (* extends (sig, theory), uses (formal), transports (translate) *)
   decls : decl list;
 }
 
-let kind_name = function KSig -> "sig" | KTheory -> "theory" | KFormal -> "formal"
+let kind_name = function
+  | KSig -> "sig" | KTheory -> "theory" | KFormal -> "formal" | KTranslate -> "translate"
