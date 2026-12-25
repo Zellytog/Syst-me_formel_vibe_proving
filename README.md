@@ -365,11 +365,17 @@ que des **données** (des tables) ; tout ce qui demande une preuve est ici,
 une fois pour toutes. Le vérificateur est extrait en OCaml
 (`assistant/extracted/`, bibliothèque dune `sfkernel`) ; les mesures sont
 dans `assistant/bench/` (`run.sh`). Le **front-end** `sfc`
-(`assistant/front/`, phase 5) analyse les trois sortes de fichiers, résout
-les noms, infère les sortes, désucre vers les tables du noyau, contrôle
-l'ordre de la théorie et affiche l'ordre minimal de chaque énoncé ; chaque
-énoncé élaboré est aussi soumis au noyau extrait (`kform_ok`, `krule_ok`,
-`kconv_ok`). Voir `assistant/README.md`.
+(`assistant/front/`, phases 5 et 6) analyse les trois sortes de fichiers
+(grammaire menhir), résout les noms, infère les sortes, désucre vers les
+tables du noyau, contrôle l'ordre de la théorie ; chaque énoncé élaboré est
+aussi soumis au noyau extrait (`kform_ok`, `krule_ok`, `kconv_ok`). Il
+élabore les **preuves** vers les preuves du noyau (instances omises
+inférées par unification sur les motifs, certificats de conversion trouvés
+par normalisation) et les fait **vérifier par le noyau extrait** : chaque
+théorème devient une règle dérivée, vérifiée une fois (`dchecked`) ou, s'il
+est paramétré par des sortes, à chaque instance (`dlazy`). Il affiche
+l'ordre minimal de chaque déclaration et de chaque théorème (énoncé et
+preuve). Voir `assistant/README.md`.
 
 | Fichier | Contenu |
 |---|---|

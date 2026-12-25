@@ -87,7 +87,8 @@ let () =
    | exception Loc.Error (l, m) ->
        incr failures; Printf.printf "ÉCHEC corpus : %s: %s\n" (Loc.to_string l) m);
   (* acceptés *)
-  expect_ok "sucre, ordre minimal" [arith; ha ""; formal (thm "forall f : N -> N, ~ (f zero = zero) <-> True")]
+  expect_ok "sucre, ordre minimal"
+    [arith; ha ""; formal "theorem t : forall f : N -> N, (~ (f zero = zero) \\/ True) <-> True\nproof all_I(\\f. and_I(imp_I(\\h. top_I), imp_I(\\t. or_I2(top_I)))) qed\n"]
     (fun p -> match Hashtbl.find p.Project.infos "F" with
        | Project.IFormal f -> (List.hd f.Project.fi_own_thms).Elab.th_order = (2, 1)
        | _ -> false);
@@ -98,11 +99,13 @@ let () =
        | _ -> false);
   expect_ok "déclarations dans le désordre"
     [arith; ha "def b (n : N) : N := a(a(n))\ndef a (n : N) : N := succ(n)\n";
-     formal "theorem u : a(zero) = b(zero)\nproof t qed\ntheorem t : zero = zero\nproof eq_refl{N}[zero] qed\n"]
+     formal "theorem u : a(zero) = succ(zero)\nproof all_E[n. a(n) = succ(n), zero](t) qed\n\
+             theorem t : forall n : N, a(n) = succ(n)\nproof all_I(\\n. conv succ(n) = succ(n) by eq_refl) qed\n"]
     (fun _ -> true);
   expect_ok "définition paramétrée"
     [arith; ha "def iter{s} (z : s) (f : [s] -> s) (n : N) : s := rec{s}(z, k r. f(r), n) where data s\n";
-     formal (thm "iter{N}(zero, x. succ(x), zero) = zero")] (fun _ -> true);
+     formal "theorem t : iter{N}(zero, x. succ(x), zero) = zero\nproof conv zero = zero by eq_refl qed\n"]
+    (fun _ -> true);
   (* refusés *)
   expect_error "nom inconnu" [arith; ha ""; formal (thm "foo = zero")] "nom inconnu « foo »";
   expect_error "sortes" [arith; ha ""; formal (thm "succ(zero) = True")] "sorte N attendue, O trouvée";
@@ -152,6 +155,104 @@ let () =
   expect_error "lieurs mal formés" [arith; ha ""; formal (thm "rec{N}(zero, succ(k) r. r, zero) = zero")]
     "lieurs attendus avant « . »";
   expect_error "commentaire" [("a.sig", "sig A (* non fermé\n")] "commentaire non terminé";
+  (* ---------- Preuves (phase 6) ---------- *)
+  let add_def = "def add (m n : N) : N := rec{N}(m, k r. succ(r), n)\n" in
+  let proof_of name = function
+    | p -> (match Hashtbl.find p.Project.infos "F" with
+        | Project.IFormal f -> List.assoc name f.Project.fi_proofs
+        | _ -> raise Not_found) in
+  expect_ok "inférence des instances"
+    [arith; ha add_def; formal {|
+theorem refl_n (a : N) : a = a
+proof eq_refl qed
+theorem conv_refl : add(zero, zero) = zero
+proof eq_refl qed
+theorem sym (a b : N) : a = b |- b = a
+proof eq_subst[x. x = a, _, _](h, eq_refl) qed
+theorem sym_abs (a b : N) : a = b |- b = a
+proof eq_subst(h, eq_refl) qed
+theorem and_comm (A B : O) : A /\ B |- B /\ A
+proof and_I(and_E2(h), and_E1(h)) qed
+theorem imp_self : forall n : N, n = n -> n = n
+proof all_I(\n. imp_I(\h. h)) qed
+theorem ex_elim : (exists n : N, n = zero) -> exists m : N, m = zero
+proof imp_I(\h. ex_E(h, \n hn. ex_I[m. m = zero, n](hn))) qed
+theorem use_sym (a b : N) : a = b |- b = a
+proof sym(h) qed
+|}]
+    (fun p -> (proof_of "sym" p).Project.pf_checked);
+  expect_ok "conversion implicite d'une hypothèse"
+    [arith; ha add_def; formal "theorem t (n : N) : add(n, zero) = zero |- n = zero\nproof h qed\n"]
+    (fun _ -> true);
+  expect_ok "logique classique"
+    [arith; ("pa.theory", "theory PA on Arith\norder (2, 1)\nlogic classical\n");
+     ("f.formal", "formal F on PA\ntheorem dn (A : O) : ~ ~ A |- A\n\
+                   proof or_E(em[A], \\a. a, \\na. bot_E(imp_E(h, na))) qed\n")]
+    (fun _ -> true);
+  expect_ok "théorème paramétré par une sorte"
+    [arith; ha ""; formal {|
+theorem eq_sym{s} (a b : s) : a = b |- b = a  where quant s
+proof eq_subst[x. x = a, a, b](h, eq_refl) qed
+theorem fsym : forall f : N -> N, f zero = f zero
+proof all_I(\f. eq_sym{N}[f zero, f zero](eq_refl)) qed
+|}]
+    (fun p -> not (proof_of "eq_sym" p).Project.pf_checked);
+  expect_error "théorème paramétré : garde"
+    [arith; ha ""; formal {|
+theorem eq_sym{s} (a b : s) : a = b |- b = a  where quant s
+proof eq_subst[x. x = a, a, b](h, eq_refl) qed
+theorem bad : forall P : N -> O, True
+proof top_I qed
+|}] "n'est pas quantifiable";
+  expect_ok "ordre minimal venu de la preuve"
+    [arith; ha ""; formal {|
+theorem tf : forall f : N -> N, f zero = f zero
+proof all_I(\f. eq_refl) qed
+theorem t : zero = zero
+proof all_E[f. f zero = f zero, fun x : N. zero](tf) qed
+|}]
+    (fun p -> (proof_of "t" p).Project.pf_order = (2, 1));
+  let sym_with pr =
+    [arith; ha ""; formal ("theorem s (a b : N) : a = b |- b = a\nproof " ^ pr ^ " qed\n")] in
+  expect_error "hypothèse inadaptée" (sym_with "h") "l'hypothèse « h » prouve « a = b », mais le but est « b = a »";
+  expect_error "conv non convertible" (sym_with "conv a = a by eq_refl") "« conv » annonce « a = a »";
+  expect_error "formes normales"
+    [arith; ha add_def; formal "theorem t : add(zero, zero) = succ(zero)\nproof eq_refl qed\n"]
+    "formes normales différentes : « zero = zero » et « zero = succ(zero) »";
+  expect_error "règle inconnue" (sym_with "foo") "règle, théorème ou hypothèse inconnu « foo »";
+  expect_error "instance non inférable" (sym_with "eq_subst[x. x = a, _, _](eq_refl, eq_refl)")
+    "impossible d'inférer « t1 » (instance n°2 de « eq_subst »)";
+  expect_error "conclusion" (sym_with "and_I(h, h)") "la conclusion de « and_I », « ?A /\\ ?B »";
+  expect_error "sous-preuves" (sym_with "eq_refl(h)") "« eq_refl » attend 0 sous-preuve(s), 1 donnée(s)";
+  expect_error "instances" (sym_with "eq_refl[a, b]") "« eq_refl » attend 1 instance(s), 2 donnée(s)";
+  expect_error "sortes de la règle" (sym_with "eq_refl{N, N}") "attend 1 paramètre(s) de sorte, 2 donné(s)";
+  expect_error "hypothèse appliquée" (sym_with "h(h)") "« h » est une hypothèse";
+  expect_error "trop de noms" (sym_with "eq_subst[x. x = a, a, b](\\x y. h, eq_refl)")
+    "2 nom(s) donné(s), la prémisse lie 0 variable(s) et 0 hypothèse(s)";
+  expect_error "sous-preuve synthétisée"
+    [arith; ha ""; formal "theorem t (a b : N) : a = b, h2 : True |- a = a\nproof eq_subst[x. a = a, _, _](h2, eq_refl) qed\n"]
+    "cette sous-preuve prouve « True », mais « eq_subst » attend « ?t1 = ?t2 »";
+  expect_error "sorte de la preuve"
+    [arith; ha ""; formal "theorem t : True\nproof all_E{N -> O}[x. True, fun n : N. True](all_I(\\x. top_I)) qed\n"]
+    "n'est pas quantifiable à l'ordre (2,1)";
+  (* le noyau revérifie : une preuve altérée est refusée *)
+  (match Project.load ["../corpus"] with
+   | p ->
+       (match Hashtbl.find p.Project.infos "ArithBase" with
+        | Project.IFormal f ->
+            let (tbl, ct, rt) = Project.formal_tables f in
+            let older = List.filter_map (fun (x, e) ->
+                if x = "zero_add" then None else Some e) f.Project.fi_dentries in
+            let d = K.dentry_t (List.assoc "zero_add" f.Project.fi_dentries) in
+            let ro = K.rules_of (K.Fin 2) (K.Fin 1) tbl ct rt (List.rev older) in
+            let ok d = K.entry_ok (K.Fin 2) (K.Fin 1) tbl ct ro d in
+            let bad = { d with K.dt_proof = K.Prule (("eq_refl", [K.SB "N"]),
+                                                     K.Rcons (K.Rsym (K.TConst ("zero", []), K.Rnil), K.Rnil),
+                                                     K.Pnil) } in
+            if ok d && not (ok bad) then print_endline "ok   noyau : preuve altérée refusée"
+            else (incr failures; print_endline "ÉCHEC noyau : preuve altérée")
+        | _ -> incr failures)
+   | exception Loc.Error (_, m) -> incr failures; print_endline m);
   (* le noyau refuse ce que le front-end refuse *)
   let tbl = [] in
   if K.kform_ok (K.Fin 2) (K.Fin 1) tbl [] [] (K.Rsym (K.TConst ("zero", []), K.Rnil)) then begin

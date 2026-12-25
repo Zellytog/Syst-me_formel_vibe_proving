@@ -60,3 +60,28 @@ proof
     \n. conv succ(add(succ(n), n)) = succ(add(succ(n), n))
         by eq_refl{N}[succ(add(succ(n), n))])
 qed
+
+(* Règles dérivées paramétrées par une sorte : revérifiées par le noyau à
+   chaque instance. *)
+theorem eq_sym{s} (a b : s) : a = b |- b = a  where quant s
+proof
+  eq_subst[x. x = a, a, b](h, eq_refl)
+qed
+
+theorem eq_trans{s} (a b c : s) : a = b, b = c |- a = c  where quant s
+proof
+  eq_subst[x. a = x, b, c](h2, h)
+qed
+
+(* Commutativité : les instances omises sont inférées par unification. *)
+theorem add_comm : forall m n : N, add(m, n) = add(n, m)
+proof
+  all_I(\m. all_I(\n. induction[k. add(m, k) = add(k, m), n](
+    conv m = add(zero, m)
+      by eq_sym(all_E[k. add(zero, k) = k, m](zero_add)),
+    \k ih. conv succ(add(m, k)) = add(succ(k), m)
+      by eq_trans[_, succ(add(k, m)), _](
+           succ_cong(ih),
+           eq_sym(all_E[n. add(succ(k), n) = succ(add(k, n)), m](
+             all_E[j. forall n : N, add(succ(j), n) = succ(add(j, n)), k](succ_add)))))))
+qed

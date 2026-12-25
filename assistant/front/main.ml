@@ -1,5 +1,5 @@
-(* sfc : vérifie un ensemble de fichiers .sig, .theory, .formal (phase 5 :
-   analyse et élaboration des énoncés ; les preuves viendront en phase 6). *)
+(* sfc : vérifie un ensemble de fichiers .sig, .theory, .formal : analyse,
+   élaboration des énoncés et des preuves, vérification par le noyau extrait. *)
 
 open Project
 module K = Sfkernel.Kernel
@@ -43,8 +43,12 @@ let report (p : project) =
                     List.nth t.th_hypnames i ^ " : " ^ Pp.term h) hyps) ^ " |- " in
               let mv = match t.th_mvsurf with [] -> "" | b -> " " ^ Pp.binders b in
               let ps = match t.th_pnames with [] -> "" | l -> "{" ^ String.concat ", " l ^ "}" in
-              pr "  theorem %s%s%s : %s%s%s\n      ordre minimal de l'énoncé %s\n" t.th_name ps mv ctx hs
-                (Pp.term concl) (order_str t.th_order))
+              let r = List.assoc t.th_name f.fi_proofs in
+              pr "  theorem %s%s%s : %s%s%s\n      ordre minimal %s (énoncé %s) ; preuve de %d nœud(s), %s\n"
+                t.th_name ps mv ctx hs (Pp.term concl) (order_str r.pf_order) (order_str t.th_order)
+                r.pf_size
+                (if r.pf_checked then "vérifiée par le noyau"
+                 else "vérifiée par le noyau à chaque instance de sortes"))
             f.fi_own_thms)
     p.order_
 
@@ -59,7 +63,9 @@ let run () =
   try
     let p = Project.load args in
     report p;
-    pr "%d fichier(s) vérifié(s) (énoncés ; preuves : phase 6).\n" (List.length p.order_)
+    let nthm = Hashtbl.fold (fun _ i acc -> match i with
+        | IFormal f -> acc + List.length f.fi_proofs | _ -> acc) p.infos 0 in
+    pr "%d fichier(s) vérifié(s), %d théorème(s) prouvé(s).\n" (List.length p.order_) nthm
   with
   | Loc.Error (l, msg) ->
       Printf.eprintf "%s: erreur : %s\n" (Loc.to_string l) msg; exit 1

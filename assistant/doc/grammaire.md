@@ -196,16 +196,64 @@ qed
     | conv φ by π                        π prouve φ, φ convertible au but
     | ( π )
 
-inst ::= arg | _                         `_` : inféré par unification du
-                                         premier ordre sur la conclusion
+inst ::= arg | _                         `_` : inféré par unification
 p    ::= π | \x … h … . π                lie, dans l'ordre, les variables
                                          propres puis les hypothèses de la
                                          prémisse
 ```
 
-Les paramètres de sorte et les instances peuvent être omis quand le
-front-end sait les inférer. Le certificat de `conv` est cherché par le
-front-end (β, δ, conversions de la `sig`).
+`R` est une règle du prélude (`imp_I`, `all_E`, `eq_subst`, … ; voir
+`TableSig.v`), un axiome ou une règle de la théorie, ou un théorème déjà
+prouvé (du fichier, ou d'un fichier `uses`) : un théorème
+`T (x : σ)… [y : τ, …] h₁ : φ₁, … |- ψ` est la règle dont les métavariables
+sont `x…` puis `y…` et dont les prémisses sont les `φᵢ`, sans variable
+propre. Un axiome sans métavariable s'utilise comme une preuve : `zero_add`.
+
+Élaboration (phase 6, `front/proof.ml`) :
+
+- **Paramètres de sorte et instances omis.** `{…}` omis : des inconnues de
+  sorte. `[…]` omis, ou `_` : des inconnues de terme, résolues
+  1. par unification de la conclusion de la règle avec le but ;
+  2. puis, prémisse par prémisse, par unification du but de la prémisse
+     avec la formule que prouve la sous-preuve, quand elle se lit sans but
+     (une hypothèse, ou une règle dont toutes les instances sont données),
+     pour les prémisses sans variable propre ni nom lié.
+
+  L'unification est celle du premier ordre, étendue aux **motifs** : une
+  inconnue appliquée à des variables distinctes (`P(x)` sous un lieur) est
+  résolue par abstraction. Une variable de la preuve passée en argument
+  compte aussi comme motif : dans `eq_subst(h, eq_refl)` avec `h : a = b`
+  et le but `b = a`, `P(b) ≐ b = a` donne `P := x. x = a` (toutes les
+  occurrences de `b` sont abstraites). Une instance qui reste inconnue est
+  une erreur : « impossible d'inférer « t1 » (instance n°2 de
+  « eq_subst ») : la donner explicitement ».
+- **Conversion.** `conv φ by π` : le front-end cherche le certificat en
+  normalisant φ et le but (réécriture la plus interne d'abord par β, les δ
+  et les conversions de la `sig`, orientées de gauche à droite) et compare
+  les formes normales ; le certificat (instances de règles, congruences,
+  transitivités) est vérifié par le noyau. La conversion est aussi
+  **implicite** quand une hypothèse, ou la conclusion d'une règle dont les
+  instances sont connues, n'est pas syntaxiquement le but : `h` prouve
+  `n = zero` à partir de `h : add(n, zero) = zero`, et `eq_refl` prouve
+  `add(zero, zero) = zero`. En cas d'échec, le message montre les deux
+  formes normales.
+- **Noms.** Les hypothèses (de l'énoncé, puis liées par `\`) masquent les
+  règles de même nom ; une variable propre ou une hypothèse non nommée par
+  `\` est inaccessible.
+- **Vérification.** La preuve élaborée est une preuve du noyau
+  (`rproof` : `Pax`, `Pconv`, `Prule`). Chaque théorème sans paramètre de
+  sorte est vérifié par le noyau extrait (`entry_ok`) avec les théorèmes
+  plus anciens, puis entre dans la table comme règle **vérifiée une fois**
+  (`dchecked`) ; un théorème paramétré par des sortes y entre comme règle
+  **revérifiée à chaque instance** (`dlazy`) : le noyau vérifie sa preuve à
+  chaque sorte où il est utilisé. La table complète d'un fichier `formal`
+  est enfin validée (`valid_b`). Un refus du noyau après l'acceptation du
+  front-end est une erreur interne.
+- **Ordre minimal.** Celui d'un théorème tient compte de l'énoncé et de la
+  preuve : toutes les formules de la preuve (buts, hypothèses, instances)
+  doivent exister à l'ordre de la théorie, et leurs sortes donnent l'ordre
+  minimal. Ainsi `zero = zero` prouvé par `all_E` sur
+  `forall f : N -> N, f zero = f zero` est d'ordre minimal (2,1).
 
 ## 6. Ordre (n,p)
 

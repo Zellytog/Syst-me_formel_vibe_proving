@@ -46,6 +46,14 @@ type formal_info = {
   fi_own_defs : (string * def_out) list;
   fi_own_thms : thm list;
   fi_env : env;
+  fi_dentries : (string * K.dentry) list;   (* tous les théorèmes, du plus ancien au plus récent *)
+  fi_proofs : (string * proof_report) list; (* les théorèmes propres *)
+}
+
+and proof_report = {
+  pf_order : int * int;          (* ordre minimal : énoncé et preuve *)
+  pf_checked : bool;             (* vérifié une fois pour toutes (sans paramètre de sorte) *)
+  pf_size : int;                 (* nombre de nœuds de la preuve du noyau *)
 }
 
 type info = ISig of sig_info | ITheory of theory_info | IFormal of formal_info
@@ -55,6 +63,8 @@ type project = {
   infos : (string, info) Hashtbl.t;
   order_ : string list;               (* ordre d'élaboration des fichiers *)
 }
+
+exception Kernel_disagrees of Loc.t * string
 
 (* ---------- Tables complètes pour le noyau ---------- *)
 
@@ -307,13 +317,44 @@ let elab_formal infos (f : file) : formal_info =
         ~hyps:r.hyps ~concl:r.concl ~proof:r.proof ~guards:r.guards)
       (topo "théorèmes" nodes) in
   let own_syms = List.map (fun (x, _) -> Hashtbl.find env.syms x) own_defs in
+  let fi_defs = defs @ own_syms in
+  let fi_deltas = deltas @ List.map (fun (_, d) -> d.d_delta) own_defs in
+  (* les preuves (phase 6) *)
+  let (n, p) = th.ti_order in
+  let (ttbl, tct, rt) = theory_tables th in
+  let tbl = ttbl @ List.map (fun d -> d.sdecl) fi_defs and ct = tct @ fi_deltas in
+  let rules = Hashtbl.create 64 in
+  List.iter (fun r -> Hashtbl.replace rules r.K.rt_name (Proof.rinfo_of_template r)) rt;
+  List.iter (fun t -> Hashtbl.replace rules t.th_name (Proof.rinfo_of_thm t)) thms;
+  let cv = { Proof.cv_env = env; cv_convs = ct; cv_order = th.ti_order } in
+  let used_entries =
+    List.fold_left (fun acc u -> union fst acc u.fi_dentries) [] used in
+  let ds = ref (List.rev_map snd used_entries) in      (* le plus récent en tête *)
+  let own_entries = ref [] and reports = ref [] in
+  List.iter (fun (t : thm) ->
+      let r = Proof.prove_theorem env rules cv t in
+      let d = { K.dt_name = t.th_name; dt_arity = List.length t.th_pnames; dt_guards = t.th_guards;
+                dt_ctx = t.th_ctx; dt_hyps = t.th_hyps; dt_concl = t.th_concl;
+                dt_proof = r.Proof.pr_proof } in
+      let checked = t.th_pnames = [] in
+      if checked && not (K.entry_ok n p tbl ct (K.rules_of n p tbl ct rt !ds) d) then
+        raise (Kernel_disagrees (t.th_loc, "la preuve de " ^ t.th_name));
+      let e = if checked then K.Dchecked d else K.Dlazy d in
+      ds := e :: !ds;
+      own_entries := (t.th_name, e) :: !own_entries;
+      let (a, b) = t.th_order and (c, d') = r.Proof.pr_order in
+      reports := (t.th_name, { pf_order = (max a c, max b d'); pf_checked = checked;
+                               pf_size = Proof.size r.Proof.pr_proof }) :: !reports;
+      Hashtbl.replace rules t.th_name (Proof.rinfo_of_thm t))
+    own_thms;
+  if not (K.valid_b n p tbl ct rt !ds) then
+    raise (Kernel_disagrees (fst f.fname, "la table des théorèmes de " ^ name));
   { fi_name = name; fi_path = f.path; fi_theory = th;
-    fi_defs = defs @ own_syms; fi_deltas = deltas @ List.map (fun (_, d) -> d.d_delta) own_defs;
-    fi_thms = thms @ own_thms; fi_own_defs = own_defs; fi_own_thms = own_thms; fi_env = env }
+    fi_defs; fi_deltas;
+    fi_thms = thms @ own_thms; fi_own_defs = own_defs; fi_own_thms = own_thms; fi_env = env;
+    fi_dentries = used_entries @ List.rev !own_entries; fi_proofs = List.rev !reports }
 
 (* ---------- Confrontation avec le noyau extrait ---------- *)
-
-exception Kernel_disagrees of Loc.t * string
 
 let kernel_check (i : info) =
   match i with
