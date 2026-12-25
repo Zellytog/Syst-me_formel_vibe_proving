@@ -984,9 +984,14 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   dans le tripos d'un cadre quelconque (avec N ↦ nat et un ordre uniforme,
   il faudrait une évidence qui itère le pas). On le valide en passant par
   la relativisation à D_N (`HA/Model.v`).
-- Assistant (`Assistant/`) : le front-end élabore les énoncés mais pas
-  encore les preuves (phases 6 à 8 de la feuille de route : preuves,
-  génération Rocq, tests). Une règle dérivée paramétrée par des sortes est
+- Assistant (`Assistant/`) : le front-end élabore les énoncés et les
+  preuves et les fait vérifier par le noyau extrait, mais ne génère pas
+  encore de fichiers Rocq (phases 7 et 8 de la feuille de route :
+  génération Rocq, tests). L'inférence des instances est l'unification du
+  premier ordre étendue aux motifs ; un prédicat appliqué à un terme qui
+  n'est pas une variable (récurrence, `all_E`) se donne explicitement s'il
+  ne se lit pas sur une sous-preuve. Un théorème paramétré par des sortes
+  n'est vérifié par le noyau qu'à ses instances utilisées. Une règle dérivée paramétrée par des sortes est
   revérifiée à chaque utilisation : le coût est exponentiel en la
   profondeur des chaînes de telles règles (les règles sans paramètre de
   sorte sont vérifiées une fois). Les preuves portent les instances
