@@ -63,6 +63,8 @@ Definition PredFacts__t_pred_add_succ : dtemplate :=
 (** Les règles dérivées, la plus récente en tête. *)
 Definition PredFacts__derived : dtable :=
   [ dchecked PredFacts__t_pred_add_succ;
+    dchecked ArithBase__t_zero_mul;
+    dchecked ArithBase__t_add_assoc;
     dchecked ArithBase__t_add_comm;
     dlazy ArithBase__t_eq_trans;
     dlazy ArithBase__t_eq_sym;

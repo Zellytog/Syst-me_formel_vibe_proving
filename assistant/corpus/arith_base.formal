@@ -85,3 +85,20 @@ proof
            eq_sym(all_E[n. add(succ(k), n) = succ(add(k, n)), m](
              all_E[j. forall n : N, add(succ(j), n) = succ(add(j, n)), k](succ_add)))))))
 qed
+
+(* Associativité : récurrence sur c ; le pas se ramène, par conversion, à
+   la congruence du successeur. *)
+theorem add_assoc : forall a b c : N, add(add(a, b), c) = add(a, add(b, c))
+proof
+  all_I(\a. all_I(\b. all_I(\c. induction[k. add(add(a, b), k) = add(a, add(b, k)), c](
+    eq_refl,
+    \k ih. conv succ(add(add(a, b), k)) = succ(add(a, add(b, k)))
+           by succ_cong(ih)))))
+qed
+
+(* La multiplication : 0 · n = 0. Dans le pas, l'hypothèse de récurrence
+   est convertible au but (δ de mul et de add, rec), d'où « ih » seul. *)
+theorem zero_mul : forall n : N, mul(zero, n) = zero
+proof
+  all_I(\n. induction[k. mul(zero, k) = zero, n](eq_refl, \k ih. ih))
+qed

@@ -1,0 +1,27 @@
+(* En logique classique : PA, et réutilisation de ArithBase (sur HA,
+   incluse dans PA). *)
+formal PAFacts on PA uses ArithBase
+
+(* Élimination de la double négation, par le tiers exclu. *)
+theorem dn (A : O) : ~ ~ A |- A
+proof
+  or_E(em[A], \a. a, \na. bot_E(imp_E(h, na)))
+qed
+
+(* Une instance arithmétique, au moyen de la règle dérivée dn. *)
+theorem stable_zero : forall n : N, ~ ~ (n = zero) -> n = zero
+proof
+  all_I(\n. imp_I(\h. dn[n = zero](h)))
+qed
+
+(* Décidabilité (classique) de l'égalité à zéro. *)
+theorem zero_dec : forall n : N, n = zero \/ ~ (n = zero)
+proof
+  all_I(\n. em)
+qed
+
+(* Un théorème de ArithBase utilisé dans PA. *)
+theorem nn_zero_add : forall n : N, ~ ~ (add(zero, n) = n)
+proof
+  all_I(\n. imp_I(\h. imp_E(h, all_E[k. add(zero, k) = k, n](zero_add))))
+qed

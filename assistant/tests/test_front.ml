@@ -235,6 +235,46 @@ proof all_E[f. f zero = f zero, fun x : N. zero](tf) qed
   expect_error "sorte de la preuve"
     [arith; ha ""; formal "theorem t : True\nproof all_E{N -> O}[x. True, fun n : N. True](all_I(\\x. top_I)) qed\n"]
     "n'est pas quantifiable à l'ordre (2,1)";
+  (* ---------- Rejets (phase 8) ---------- *)
+  (* variable propre : l'hypothèse sur a ne parle pas de la variable de ∀I *)
+  expect_error "variable propre"
+    [arith; ha ""; formal "theorem t (a : N) : a = zero |- forall x : N, x = zero\nproof all_I(\\x. h) qed\n"]
+    "l'hypothèse « h » prouve « a = zero », mais le but est « x = zero »";
+  expect_error "variable propre (∃E)"
+    [arith; ha ""; formal "theorem t : (exists n : N, n = zero) -> zero = succ(zero)\n\
+                           proof imp_I(\\h. ex_E(h, \\n hn. hn)) qed\n"]
+    "l'hypothèse « hn » prouve « n = zero », mais le but est « zero = succ(zero) »";
+  (* ordre trop petit : l'énoncé, puis la preuve seule *)
+  let h11 = ("h1.theory", "theory H1 on Arith\norder (1, 1)\n") in
+  expect_error "ordre trop petit (énoncé)"
+    [arith; h11; ("f.formal", "formal F on H1\ntheorem t : exists f : N -> N, True\nproof top_I qed\n")]
+    "n'est pas quantifiable à l'ordre (1,1)";
+  expect_error "ordre trop petit (preuve)"
+    [arith; h11; ("f.formal", "formal F on H1\ntheorem t : True\n\
+                               proof all_E{N -> N}[f. True, fun x : N. x](all_I(\\f. top_I)) qed\n")]
+    "n'est pas quantifiable à l'ordre (1,1)";
+  expect_ok "le même théorème à l'ordre (2,1)"
+    [arith; ha ""; formal "theorem t : True\nproof all_E{N -> N}[f. True, fun x : N. x](all_I(\\f. top_I)) qed\n"]
+    (fun p -> (proof_of "t" p).Project.pf_order = (2, 1));
+  expect_error "preuve fausse"
+    [arith; ha ""; formal "theorem t : forall n : N, n = zero\nproof all_I(\\n. eq_refl) qed\n"]
+    "« eq_refl » prouve « n = n », mais le but est « n = zero »";
+  (* le noyau seul refuse la variable propre : a = 0 ⊢ ∀x. x = 0 par ∀I et l'hypothèse *)
+  (let tbl = List.map (fun (n, sp) -> { K.sd_name = n; sd_arity = 0; sd_guards = []; sd_spec = sp })
+       [("zero", K.SSpec ([], K.SB "N"))] in
+   let zero = K.Rsym (K.TConst ("zero", []), K.Rnil) in
+   let eq a b = K.Rsym (K.TEq (K.SB "N"), K.Rcons (a, K.Rcons (b, K.Rnil))) in
+   let v i = K.Rvar (i, K.Rnil) in
+   let d = { K.dt_name = "bad"; dt_arity = 0; dt_guards = []; dt_ctx = [K.SSpec ([], K.SB "N")];
+             dt_hyps = [eq (v 0) zero];
+             dt_concl = K.Rsym (K.TAll (K.SB "N"), K.Rcons (eq (v 0) zero, K.Rnil));
+             dt_proof = K.Prule (("all_I", [K.SB "N"]), K.Rcons (eq (v 0) zero, K.Rnil),
+                                 K.Pcons (K.Pax 0, K.Pnil)) } in
+   let rt = K.intuitionistic_prelude in
+   let ro = K.rules_of (K.Fin 2) (K.Fin 1) tbl K.conv_prelude rt [] in
+   if K.entry_ok (K.Fin 2) (K.Fin 1) tbl K.conv_prelude ro d then
+     (incr failures; print_endline "ÉCHEC noyau : variable propre acceptée")
+   else print_endline "ok   noyau : variable propre refusée");
   (* génération Rocq (phase 7) : les fichiers versionnés du corpus sont à jour *)
   (match Project.load ["../corpus"] with
    | p ->

@@ -1,4 +1,7 @@
-# Grammaire des fichiers sources (version 0, preuve de concept)
+# Grammaire des fichiers sources (preuve de concept)
+
+La grammaire de référence est `front/parser.mly` (menhir) ; ce document
+la présente avec des exemples. Mode d'emploi de l'outil : `../README.md`.
 
 Trois sortes de fichiers : `.sig` (le système), `.theory` (la théorie),
 `.formal` (définitions et théorèmes). Commentaires : `(* … *)`.
@@ -9,7 +12,7 @@ Trois sortes de fichiers : `.sig` (le système), `.theory` (la théorie),
 ty   ::= Base                    sorte de base déclarée (N, …)
        | O                       sorte des propositions
        | ty -> ty                sorte flèche de la langue objet (à droite)
-       | s                       variable de sorte (dans un `for`, voir § 3)
+       | s                       paramètre de sorte (`{s}`, voir § 3)
        | ( ty )
 
 spec ::= ty                      spécification ι ty
@@ -202,8 +205,9 @@ p    ::= π | \x … h … . π                lie, dans l'ordre, les variables
                                          prémisse
 ```
 
-`R` est une règle du prélude (`imp_I`, `all_E`, `eq_subst`, … ; voir
-`TableSig.v`), un axiome ou une règle de la théorie, ou un théorème déjà
+`R` est une règle du prélude (`imp_I`, `all_E`, `eq_subst`, … : la table
+des règles, de leurs instances et de leurs prémisses est au § 4 du
+`README.md` de l'outil ; définition : `TableSig.v`), un axiome ou une règle de la théorie, ou un théorème déjà
 prouvé (du fichier, ou d'un fichier `uses`) : un théorème
 `T (x : σ)… [y : τ, …] h₁ : φ₁, … |- ψ` est la règle dont les métavariables
 sont `x…` puis `y…` et dont les prémisses sont les `φᵢ`, sans variable

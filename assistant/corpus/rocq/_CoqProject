@@ -7,4 +7,5 @@ formal_ArithBase.v
 sig_ArithPred.v
 theory_HAPred.v
 theory_PA.v
+formal_PAFacts.v
 formal_PredFacts.v

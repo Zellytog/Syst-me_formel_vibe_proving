@@ -74,7 +74,8 @@ sept secondes environ, dont trois pour les exemples vérifiés par
 pour `vm_compute` sur les plus grandes instances. Le front-end
 (`assistant/`, `dune build`) compile en quelques secondes et vérifie le
 corpus en quelques millisecondes ; le corpus généré en Rocq
-(`assistant/corpus/rocq/build.sh`) compile en deux secondes environ.
+(`assistant/corpus/rocq/build.sh`, 8 fichiers) compile en trois à quatre
+secondes, et `assistant/check.sh` prend environ cinq secondes.
 
 ## Organisation
 
@@ -356,7 +357,7 @@ format de description des théories, conditions de bord sur les schémas
 | `Conv.v` | **certificats de conversion** : règles de conversion brutes nommées (`rcrule` : métavariables, deux membres ; recherche `crule_of`), leur élaboration (`elab_crule`), le système engendré `Csys` ; un certificat est une **dérivation de conversion** vérifiée sur les termes bruts (`ccert` : réflexivité, instance d'une règle à la racine dans un sens, symétrie, transitivité par un terme intermédiaire, congruence sur la tête, variable ou symbole, arguments reliés sous leurs lieurs ; les positions de réécriture sont implicites dans les nœuds de congruence) ; vérificateur `rcc` et correction par l'élaboration (`rcc_sound_mut`) ; l'interface de `Check.v` : `conv_check`, `conv_check_sound`. Aucun axiome |
 | `CheckExamples.v` | l'implication intuitionniste comme théorie brute : ⊢ A ⇒ (B ⇒ A) vérifié par `vm_compute` et transformé en `deriv` (`K_deriv`), preuve fausse rejetée ; un fragment du premier ordre avec ∀I (variable propre, métavariable φ : [D] → P) et ∀E : ⊢ ∀x. Q(x) ⇒ Q(x) et ∀x. Q(x) ⊢ Q(c) acceptés, Q(c) ⊢ ∀x. Q(x) rejeté (contrôle de la variable propre) |
 
-### `theories/Assistant/` : le noyau de l'assistant de preuve (en cours)
+### `theories/Assistant/` : le noyau de l'assistant de preuve
 
 Feuille de route : document `claude/assistant-roadmap.md` du projet. Les
 fichiers sources (`.sig`, `.theory`, `.formal`) sont décrits dans
@@ -380,7 +381,10 @@ preuve). Enfin, `sfc rocq` **génère un fichier Rocq** par fichier source :
 des tables (données seulement), la validité de la table des règles
 dérivées d'un fichier `formal` établie une fois par `vm_compute`, et un
 `Theorem` par théorème, énoncé par `tprovable` dans la théorie de base
-(le corpus généré est dans `assistant/corpus/rocq/`). Voir
+(le corpus généré est dans `assistant/corpus/rocq/`). La preuve de
+concept est complète (phases 0 à 8) : `assistant/check.sh` vérifie le
+corpus de bout en bout (17 théorèmes de HA et PA, dont l'associativité et
+la commutativité de l'addition). Mode d'emploi, garanties et limites :
 `assistant/README.md`.
 
 | Fichier | Contenu |
@@ -993,8 +997,8 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   la relativisation à D_N (`HA/Model.v`).
 - Assistant (`Assistant/`) : le front-end élabore les énoncés et les
   preuves, les fait vérifier par le noyau extrait et génère les fichiers
-  Rocq ; reste la phase 8 de la feuille de route (tests et documentation).
-  Un théorème paramétré par des sortes n'a pas de `Theorem` dans le fichier
+  Rocq (preuve de concept terminée ; la suite est la phase 9 de la feuille
+  de route). Un théorème paramétré par des sortes n'a pas de `Theorem` dans le fichier
   généré : il n'y est vérifié qu'à ses instances utilisées. L'inférence des instances est l'unification du
   premier ordre étendue aux motifs ; un prédicat appliqué à un terme qui
   n'est pas une variable (récurrence, `all_E`) se donne explicitement s'il

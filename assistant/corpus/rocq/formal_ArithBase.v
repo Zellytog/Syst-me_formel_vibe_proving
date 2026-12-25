@@ -394,9 +394,336 @@ Definition ArithBase__t_add_comm : dtemplate :=
                                                 v 0 ]
                                               [pr ("succ_add", []) [] []] ] ] ]) ] ] ] |}.
 
+(** théorème add_assoc : forall a : N, forall b : N, forall c : N, add(add(a, b), c) = add(a, add(b, c))
+    ordre minimal (1,1) ; preuve de 9 nœud(s) *)
+Definition ArithBase__t_add_assoc : dtemplate :=
+  {| dt_name := "add_assoc";
+     dt_arity := 0;
+     dt_guards := [];
+     dt_ctx := [];
+     dt_hyps := [];
+     dt_concl := tall (sB "N")
+                   (tall (sB "N")
+                      (tall (sB "N")
+                         (teq (sB "N") (sc "add" [sc "add" [v 2; v 1]; v 0])
+                            (sc "add" [v 2; sc "add" [v 1; v 0]]))));
+     dt_proof := pr ("all_I", [sB "N"])
+                   [ tall (sB "N")
+                       (tall (sB "N")
+                          (teq (sB "N") (sc "add" [sc "add" [v 2; v 1]; v 0])
+                             (sc "add" [v 2; sc "add" [v 1; v 0]]))) ]
+                   [ pr ("all_I", [sB "N"])
+                       [ tall (sB "N")
+                           (teq (sB "N") (sc "add" [sc "add" [v 2; v 1]; v 0])
+                              (sc "add" [v 2; sc "add" [v 1; v 0]])) ]
+                       [ pr ("all_I", [sB "N"])
+                           [ teq (sB "N") (sc "add" [sc "add" [v 2; v 1]; v 0])
+                               (sc "add" [v 2; sc "add" [v 1; v 0]]) ]
+                           [ pr ("induction", [])
+                               [ teq (sB "N") (sc "add" [sc "add" [v 3; v 2]; v 0])
+                                   (sc "add" [v 3; sc "add" [v 2; v 0]]);
+                                 v 0 ]
+                               [ pconv
+                                   (cc_trans
+                                      (teq (sB "N") (scp "rec" [sB "N"] [v 2; sc "succ" [v 1]; v 1])
+                                         (scp "rec" [sB "N"] [v 2; sc "succ" [v 1]; v 1]))
+                                      (ccong
+                                         [ cc_trans
+                                             (sc "add"
+                                                [ scp "rec" [sB "N"] [v 2; sc "succ" [v 1]; v 1];
+                                                  sc "zero" [] ])
+                                             (ccong [crule ("add", []) [v 2; v 1] true; cc_refl])
+                                             (cc_trans
+                                                (scp "rec" [sB "N"]
+                                                   [ scp "rec" [sB "N"] [v 2; sc "succ" [v 1]; v 1];
+                                                     sc "succ" [v 1];
+                                                     sc "zero" [] ])
+                                                (crule ("add", [])
+                                                   [ scp "rec" [sB "N"] [v 2; sc "succ" [v 1]; v 1];
+                                                     sc "zero" [] ]
+                                                   true)
+                                                (crule ("rec_zero", [sB "N"])
+                                                   [ scp "rec" [sB "N"] [v 2; sc "succ" [v 1]; v 1];
+                                                     sc "succ" [v 1] ]
+                                                   true));
+                                           cc_trans
+                                             (sc "add"
+                                                [ scp "rec" [sB "N"] [v 2; sc "succ" [v 1]; v 1];
+                                                  sc "zero" [] ])
+                                             (ccong [crule ("add", []) [v 2; v 1] true; cc_refl])
+                                             (cc_trans
+                                                (scp "rec" [sB "N"]
+                                                   [ scp "rec" [sB "N"] [v 2; sc "succ" [v 1]; v 1];
+                                                     sc "succ" [v 1];
+                                                     sc "zero" [] ])
+                                                (crule ("add", [])
+                                                   [ scp "rec" [sB "N"] [v 2; sc "succ" [v 1]; v 1];
+                                                     sc "zero" [] ]
+                                                   true)
+                                                (crule ("rec_zero", [sB "N"])
+                                                   [ scp "rec" [sB "N"] [v 2; sc "succ" [v 1]; v 1];
+                                                     sc "succ" [v 1] ]
+                                                   true)) ])
+                                      (cc_sym
+                                         (ccong
+                                            [ cc_trans
+                                                (sc "add"
+                                                   [ scp "rec" [sB "N"] [v 2; sc "succ" [v 1]; v 1];
+                                                     sc "zero" [] ])
+                                                (ccong [crule ("add", []) [v 2; v 1] true; cc_refl])
+                                                (cc_trans
+                                                   (scp "rec" [sB "N"]
+                                                      [ scp "rec" [sB "N"]
+                                                          [v 2; sc "succ" [v 1]; v 1];
+                                                        sc "succ" [v 1];
+                                                        sc "zero" [] ])
+                                                   (crule ("add", [])
+                                                      [ scp "rec" [sB "N"]
+                                                          [v 2; sc "succ" [v 1]; v 1];
+                                                        sc "zero" [] ]
+                                                      true)
+                                                   (crule ("rec_zero", [sB "N"])
+                                                      [ scp "rec" [sB "N"]
+                                                          [v 2; sc "succ" [v 1]; v 1];
+                                                        sc "succ" [v 1] ]
+                                                      true));
+                                              cc_trans (sc "add" [v 2; v 1])
+                                                (ccong
+                                                   [ cc_refl;
+                                                     cc_trans
+                                                       (scp "rec" [sB "N"]
+                                                          [v 1; sc "succ" [v 1]; sc "zero" []])
+                                                       (crule ("add", []) [v 1; sc "zero" []] true)
+                                                       (crule ("rec_zero", [sB "N"])
+                                                          [v 1; sc "succ" [v 1]]
+                                                          true) ])
+                                                (crule ("add", []) [v 2; v 1] true) ])))
+                                   (teq (sB "N") (sc "add" [sc "add" [v 2; v 1]; sc "zero" []])
+                                      (sc "add" [sc "add" [v 2; v 1]; sc "zero" []]))
+                                   (pr ("eq_refl", [sB "N"])
+                                      [sc "add" [sc "add" [v 2; v 1]; sc "zero" []]]
+                                      []);
+                                 pconv
+                                   (cc_trans
+                                      (teq (sB "N")
+                                         (sc "succ"
+                                            [ scp "rec" [sB "N"]
+                                                [ scp "rec" [sB "N"] [v 3; sc "succ" [v 1]; v 2];
+                                                  sc "succ" [v 1];
+                                                  v 0 ] ])
+                                         (sc "succ"
+                                            [ scp "rec" [sB "N"]
+                                                [ v 3;
+                                                  sc "succ" [v 1];
+                                                  scp "rec" [sB "N"] [v 2; sc "succ" [v 1]; v 0] ] ]))
+                                      (ccong
+                                         [ ccong
+                                             [ cc_trans
+                                                 (sc "add"
+                                                    [ scp "rec" [sB "N"] [v 3; sc "succ" [v 1]; v 2];
+                                                      v 0 ])
+                                                 (ccong [crule ("add", []) [v 3; v 2] true; cc_refl])
+                                                 (crule ("add", [])
+                                                    [ scp "rec" [sB "N"] [v 3; sc "succ" [v 1]; v 2];
+                                                      v 0 ]
+                                                    true) ];
+                                           ccong
+                                             [ cc_trans
+                                                 (sc "add"
+                                                    [ v 3;
+                                                      scp "rec" [sB "N"] [v 2; sc "succ" [v 1]; v 0] ])
+                                                 (ccong [cc_refl; crule ("add", []) [v 2; v 0] true])
+                                                 (crule ("add", [])
+                                                    [ v 3;
+                                                      scp "rec" [sB "N"] [v 2; sc "succ" [v 1]; v 0] ]
+                                                    true) ] ])
+                                      (cc_sym
+                                         (ccong
+                                            [ cc_trans
+                                                (sc "add"
+                                                   [ scp "rec" [sB "N"] [v 3; sc "succ" [v 1]; v 2];
+                                                     sc "succ" [v 0] ])
+                                                (ccong [crule ("add", []) [v 3; v 2] true; cc_refl])
+                                                (cc_trans
+                                                   (scp "rec" [sB "N"]
+                                                      [ scp "rec" [sB "N"]
+                                                          [v 3; sc "succ" [v 1]; v 2];
+                                                        sc "succ" [v 1];
+                                                        sc "succ" [v 0] ])
+                                                   (crule ("add", [])
+                                                      [ scp "rec" [sB "N"]
+                                                          [v 3; sc "succ" [v 1]; v 2];
+                                                        sc "succ" [v 0] ]
+                                                      true)
+                                                   (crule ("rec_succ", [sB "N"])
+                                                      [ scp "rec" [sB "N"]
+                                                          [v 3; sc "succ" [v 1]; v 2];
+                                                        sc "succ" [v 1];
+                                                        v 0 ]
+                                                      true));
+                                              cc_trans
+                                                (sc "add"
+                                                   [ v 3;
+                                                     sc "succ"
+                                                       [ scp "rec" [sB "N"]
+                                                           [v 2; sc "succ" [v 1]; v 0] ] ])
+                                                (ccong
+                                                   [ cc_refl;
+                                                     cc_trans
+                                                       (scp "rec" [sB "N"]
+                                                          [v 2; sc "succ" [v 1]; sc "succ" [v 0]])
+                                                       (crule ("add", []) [v 2; sc "succ" [v 0]]
+                                                          true)
+                                                       (crule ("rec_succ", [sB "N"])
+                                                          [v 2; sc "succ" [v 1]; v 0]
+                                                          true) ])
+                                                (cc_trans
+                                                   (scp "rec" [sB "N"]
+                                                      [ v 3;
+                                                        sc "succ" [v 1];
+                                                        sc "succ"
+                                                          [ scp "rec" [sB "N"]
+                                                              [v 2; sc "succ" [v 1]; v 0] ] ])
+                                                   (crule ("add", [])
+                                                      [ v 3;
+                                                        sc "succ"
+                                                          [ scp "rec" [sB "N"]
+                                                              [v 2; sc "succ" [v 1]; v 0] ] ]
+                                                      true)
+                                                   (crule ("rec_succ", [sB "N"])
+                                                      [ v 3;
+                                                        sc "succ" [v 1];
+                                                        scp "rec" [sB "N"]
+                                                          [v 2; sc "succ" [v 1]; v 0] ]
+                                                      true)) ])))
+                                   (teq (sB "N") (sc "succ" [sc "add" [sc "add" [v 3; v 2]; v 0]])
+                                      (sc "succ" [sc "add" [v 3; sc "add" [v 2; v 0]]]))
+                                   (pr ("succ_cong", [])
+                                      [ sc "add" [sc "add" [v 3; v 2]; v 0];
+                                        sc "add" [v 3; sc "add" [v 2; v 0]] ]
+                                      [pax 0]) ] ] ] ] |}.
+
+(** théorème zero_mul : forall n : N, mul(zero, n) = zero
+    ordre minimal (1,1) ; preuve de 6 nœud(s) *)
+Definition ArithBase__t_zero_mul : dtemplate :=
+  {| dt_name := "zero_mul";
+     dt_arity := 0;
+     dt_guards := [];
+     dt_ctx := [];
+     dt_hyps := [];
+     dt_concl := tall (sB "N") (teq (sB "N") (sc "mul" [sc "zero" []; v 0]) (sc "zero" []));
+     dt_proof := pr ("all_I", [sB "N"]) [teq (sB "N") (sc "mul" [sc "zero" []; v 0]) (sc "zero" [])]
+                   [ pr ("induction", [])
+                       [teq (sB "N") (sc "mul" [sc "zero" []; v 0]) (sc "zero" []); v 0]
+                       [ pconv
+                           (cc_trans (teq (sB "N") (sc "zero" []) (sc "zero" []))
+                              (ccong
+                                 [ cc_trans
+                                     (scp "rec" [sB "N"]
+                                        [sc "zero" []; sc "add" [v 1; sc "zero" []]; sc "zero" []])
+                                     (crule ("mul", []) [sc "zero" []; sc "zero" []] true)
+                                     (cc_trans
+                                        (scp "rec" [sB "N"] [sc "zero" []; v 1; sc "zero" []])
+                                        (ccong
+                                           [ cc_refl;
+                                             cc_trans
+                                               (scp "rec" [sB "N"]
+                                                  [v 1; sc "succ" [v 1]; sc "zero" []])
+                                               (crule ("add", []) [v 1; sc "zero" []] true)
+                                               (crule ("rec_zero", [sB "N"]) [v 1; sc "succ" [v 1]]
+                                                  true);
+                                             cc_refl ])
+                                        (crule ("rec_zero", [sB "N"]) [sc "zero" []; v 1] true));
+                                   cc_trans
+                                     (scp "rec" [sB "N"]
+                                        [sc "zero" []; sc "add" [v 1; sc "zero" []]; sc "zero" []])
+                                     (crule ("mul", []) [sc "zero" []; sc "zero" []] true)
+                                     (cc_trans
+                                        (scp "rec" [sB "N"] [sc "zero" []; v 1; sc "zero" []])
+                                        (ccong
+                                           [ cc_refl;
+                                             cc_trans
+                                               (scp "rec" [sB "N"]
+                                                  [v 1; sc "succ" [v 1]; sc "zero" []])
+                                               (crule ("add", []) [v 1; sc "zero" []] true)
+                                               (crule ("rec_zero", [sB "N"]) [v 1; sc "succ" [v 1]]
+                                                  true);
+                                             cc_refl ])
+                                        (crule ("rec_zero", [sB "N"]) [sc "zero" []; v 1] true)) ])
+                              (cc_sym
+                                 (ccong
+                                    [ cc_trans
+                                        (scp "rec" [sB "N"]
+                                           [ sc "zero" [];
+                                             sc "add" [v 1; sc "zero" []];
+                                             sc "zero" [] ])
+                                        (crule ("mul", []) [sc "zero" []; sc "zero" []] true)
+                                        (cc_trans
+                                           (scp "rec" [sB "N"] [sc "zero" []; v 1; sc "zero" []])
+                                           (ccong
+                                              [ cc_refl;
+                                                cc_trans
+                                                  (scp "rec" [sB "N"]
+                                                     [v 1; sc "succ" [v 1]; sc "zero" []])
+                                                  (crule ("add", []) [v 1; sc "zero" []] true)
+                                                  (crule ("rec_zero", [sB "N"])
+                                                     [v 1; sc "succ" [v 1]]
+                                                     true);
+                                                cc_refl ])
+                                           (crule ("rec_zero", [sB "N"]) [sc "zero" []; v 1] true));
+                                      cc_refl ])))
+                           (teq (sB "N") (sc "mul" [sc "zero" []; sc "zero" []])
+                              (sc "mul" [sc "zero" []; sc "zero" []]))
+                           (pr ("eq_refl", [sB "N"]) [sc "mul" [sc "zero" []; sc "zero" []]] []);
+                         pconv
+                           (cc_trans
+                              (teq (sB "N") (scp "rec" [sB "N"] [sc "zero" []; v 1; v 0])
+                                 (sc "zero" []))
+                              (ccong
+                                 [ cc_trans
+                                     (scp "rec" [sB "N"]
+                                        [sc "zero" []; sc "add" [v 1; sc "zero" []]; v 0])
+                                     (crule ("mul", []) [sc "zero" []; v 0] true)
+                                     (ccong
+                                        [ cc_refl;
+                                          cc_trans
+                                            (scp "rec" [sB "N"] [v 1; sc "succ" [v 1]; sc "zero" []])
+                                            (crule ("add", []) [v 1; sc "zero" []] true)
+                                            (crule ("rec_zero", [sB "N"]) [v 1; sc "succ" [v 1]]
+                                               true);
+                                          cc_refl ]);
+                                   cc_refl ])
+                              (cc_sym
+                                 (ccong
+                                    [ cc_trans
+                                        (scp "rec" [sB "N"]
+                                           [ sc "zero" [];
+                                             sc "add" [v 1; sc "zero" []];
+                                             sc "succ" [v 0] ])
+                                        (crule ("mul", []) [sc "zero" []; sc "succ" [v 0]] true)
+                                        (cc_trans
+                                           (scp "rec" [sB "N"] [sc "zero" []; v 1; sc "succ" [v 0]])
+                                           (ccong
+                                              [ cc_refl;
+                                                cc_trans
+                                                  (scp "rec" [sB "N"]
+                                                     [v 1; sc "succ" [v 1]; sc "zero" []])
+                                                  (crule ("add", []) [v 1; sc "zero" []] true)
+                                                  (crule ("rec_zero", [sB "N"])
+                                                     [v 1; sc "succ" [v 1]]
+                                                     true);
+                                                cc_refl ])
+                                           (crule ("rec_succ", [sB "N"]) [sc "zero" []; v 1; v 0]
+                                              true));
+                                      cc_refl ])))
+                           (teq (sB "N") (sc "mul" [sc "zero" []; v 0]) (sc "zero" []))
+                           (pax 0) ] ] |}.
+
 (** Les règles dérivées, la plus récente en tête. *)
 Definition ArithBase__derived : dtable :=
-  [ dchecked ArithBase__t_add_comm;
+  [ dchecked ArithBase__t_zero_mul;
+    dchecked ArithBase__t_add_assoc;
+    dchecked ArithBase__t_add_comm;
     dlazy ArithBase__t_eq_trans;
     dlazy ArithBase__t_eq_sym;
     dchecked ArithBase__t_double_succ;
@@ -416,7 +743,7 @@ Definition ArithBase__provable := tprovable HA__n HA__p HA__hO ArithBase__table 
 (** add_zero : forall n : N, add(n, zero) = n *)
 Theorem add_zero :
   ArithBase__provable [] [] (tall (sB "N") (teq (sB "N") (sc "add" [v 0; sc "zero" []]) (v 0))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 9 ArithBase__t_add_zero ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 11 ArithBase__t_add_zero ArithBase__valid Logic.eq_refl). Qed.
 
 (** add_succ : forall m : N, forall n : N, add(m, succ(n)) = succ(add(m, n)) *)
 Theorem add_succ :
@@ -424,18 +751,18 @@ Theorem add_succ :
     (tall (sB "N")
        (tall (sB "N")
           (teq (sB "N") (sc "add" [v 1; sc "succ" [v 0]]) (sc "succ" [sc "add" [v 1; v 0]])))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 8 ArithBase__t_add_succ ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 10 ArithBase__t_add_succ ArithBase__valid Logic.eq_refl). Qed.
 
 (** zero_add : forall n : N, add(zero, n) = n *)
 Theorem zero_add :
   ArithBase__provable [] [] (tall (sB "N") (teq (sB "N") (sc "add" [sc "zero" []; v 0]) (v 0))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 7 ArithBase__t_zero_add ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 9 ArithBase__t_zero_add ArithBase__valid Logic.eq_refl). Qed.
 
 (** succ_cong (a b : N) : h : a = b |- succ(a) = succ(b) *)
 Theorem succ_cong :
   ArithBase__provable [sι (sB "N"); sι (sB "N")] [teq (sB "N") (v 0) (v 1)]
     (teq (sB "N") (sc "succ" [v 0]) (sc "succ" [v 1])).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 6 ArithBase__t_succ_cong ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 8 ArithBase__t_succ_cong ArithBase__valid Logic.eq_refl). Qed.
 
 (** succ_add : forall m : N, forall n : N, add(succ(m), n) = succ(add(m, n)) *)
 Theorem succ_add :
@@ -443,25 +770,41 @@ Theorem succ_add :
     (tall (sB "N")
        (tall (sB "N")
           (teq (sB "N") (sc "add" [sc "succ" [v 1]; v 0]) (sc "succ" [sc "add" [v 1; v 0]])))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 5 ArithBase__t_succ_add ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 7 ArithBase__t_succ_add ArithBase__valid Logic.eq_refl). Qed.
 
 (** succ_is_function : exists f : N -> N, forall n : N, f n = succ(n) *)
 Theorem succ_is_function :
   ArithBase__provable [] []
     (tex (sArr (sB "N") (sB "N"))
        (tall (sB "N") (teq (sB "N") (tapp (sB "N") (sB "N") (v 1) (v 0)) (sc "succ" [v 0])))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 4 ArithBase__t_succ_is_function ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 6 ArithBase__t_succ_is_function ArithBase__valid Logic.eq_refl). Qed.
 
 (** double_succ : forall n : N, double(succ(n)) = succ(add(succ(n), n)) *)
 Theorem double_succ :
   ArithBase__provable [] []
     (tall (sB "N")
        (teq (sB "N") (sc "double" [sc "succ" [v 0]]) (sc "succ" [sc "add" [sc "succ" [v 0]; v 0]]))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 3 ArithBase__t_double_succ ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 5 ArithBase__t_double_succ ArithBase__valid Logic.eq_refl). Qed.
 
 (** add_comm : forall m : N, forall n : N, add(m, n) = add(n, m) *)
 Theorem add_comm :
   ArithBase__provable [] []
     (tall (sB "N") (tall (sB "N") (teq (sB "N") (sc "add" [v 1; v 0]) (sc "add" [v 0; v 1])))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 0 ArithBase__t_add_comm ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 2 ArithBase__t_add_comm ArithBase__valid Logic.eq_refl). Qed.
+
+(** add_assoc : forall a : N, forall b : N, forall c : N, add(add(a, b), c) = add(a, add(b, c)) *)
+Theorem add_assoc :
+  ArithBase__provable [] []
+    (tall (sB "N")
+       (tall (sB "N")
+          (tall (sB "N")
+             (teq (sB "N") (sc "add" [sc "add" [v 2; v 1]; v 0])
+                (sc "add" [v 2; sc "add" [v 1; v 0]]))))).
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 1 ArithBase__t_add_assoc ArithBase__valid Logic.eq_refl). Qed.
+
+(** zero_mul : forall n : N, mul(zero, n) = zero *)
+Theorem zero_mul :
+  ArithBase__provable [] []
+    (tall (sB "N") (teq (sB "N") (sc "mul" [sc "zero" []; v 0]) (sc "zero" []))).
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 0 ArithBase__t_zero_mul ArithBase__valid Logic.eq_refl). Qed.
 

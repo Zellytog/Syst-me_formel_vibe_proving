@@ -1,124 +1,268 @@
-# L'assistant de preuve (preuve de concept)
+# sfc : l'assistant de preuve du système formel (preuve de concept)
 
-Feuille de route : document `claude/assistant-roadmap.md` du projet. Le
-noyau est en Rocq (`theories/Assistant/`) ; ce dossier contient tout le
-reste.
+`sfc` vérifie des théories et des preuves écrites dans le formalisme du
+projet : des **signatures** d'ordre supérieur (`.sig`), des **théories**
+d'ordre (n,p) sur ces signatures (`.theory`) et des fichiers de
+**définitions et théorèmes** (`.formal`). Chaque preuve est vérifiée par le
+**noyau Rocq extrait** (`theories/Assistant/`, prouvé correct), et `sfc
+rocq` produit des fichiers Rocq où chaque théorème devient un théorème
+Rocq, établi par réflexion (`vm_compute`) et sans axiome.
+
+Feuille de route : document `claude/assistant-roadmap.md` du projet
+(phases 0 à 8 faites). Grammaire complète : `doc/grammaire.md`.
+
+## 1. Installation et commandes
+
+Il faut OCaml ≥ 4.14, dune ≥ 3 et menhir (paquet opam `menhir`, ou
+paquet de la distribution : seul l'exécutable sert). Le noyau extrait est
+versionné (`extracted/`) : `sfc` se compile sans Rocq. Pour compiler les
+fichiers Rocq générés, il faut avoir compilé `theories/` (`make` à la
+racine du dépôt, voir le README principal).
+
+```sh
+dune build                                       # compiler sfc
+dune exec sfc -- corpus                          # vérifier des fichiers ou dossiers
+dune exec sfc -- rocq -o DOSSIER --sf THEORIES corpus   # générer les fichiers Rocq
+dune test                                        # les tests
+./check.sh                                       # tout vérifier de bout en bout
+```
+
+- `sfc [check] FICHIERS-OU-DOSSIERS…` charge les fichiers (un dossier :
+  tous ses `.sig`, `.theory`, `.formal`), résout les dépendances
+  (`extends`, `on`, `uses`), élabore chaque déclaration, **élabore chaque
+  preuve et la fait vérifier par le noyau extrait**, et affiche l'**ordre
+  minimal** de chaque définition, axiome, règle et théorème (pour un
+  théorème : énoncé et preuve) et la taille de chaque preuve. Code de
+  sortie : 0 si tout est accepté, 1 pour une erreur (localisée,
+  `fichier:ligne:colonne: erreur : …`), 3 si le noyau refuse ce que le
+  front-end a accepté (erreur interne).
+- `sfc rocq -o DOSSIER --sf THEORIES FICHIERS…` fait la même vérification,
+  puis écrit un fichier `.v` par fichier source et un `_CoqProject`
+  (`THEORIES` : le chemin de `theories/`, relatif à `DOSSIER`). On compile
+  par `cd DOSSIER && rocq makefile -f _CoqProject -o Makefile && make`.
+- `check.sh` : vérification du corpus par `sfc`, régénération et
+  compilation du corpus en Rocq (`corpus/rocq/build.sh`, avec les temps et
+  un test de rejet), puis `dune test`.
+
+## 2. Un exemple
+
+Une signature, une théorie, un fichier de théorèmes (extraits du corpus) :
+
+```
+(* arith.sig *)
+sig Arith
+sort N
+symbol zero : N
+symbol succ : [N] -> N
+symbol rec{s} : [s, [N, s] -> s, N] -> s   where data s
+conv rec_zero{s} (z : s) (st : [N, s] -> s) :
+  rec{s}(z, n r. st(n, r), zero) ~> z  where data s
+conv rec_succ{s} (z : s) (st : [N, s] -> s) (m : N) :
+  rec{s}(z, n r. st(n, r), succ(m)) ~> st(m, rec{s}(z, n r. st(n, r), m))  where data s
+
+(* ha.theory *)
+theory HA on Arith
+order (2, 1)
+logic intuitionistic
+def add (m n : N) : N := rec{N}(m, k r. succ(r), n)
+rule induction (P : [N] -> O) (t : N) :
+  |- P(zero) ;
+  [n : N] P(n) |- P(succ(n))
+  ==> P(t)
+
+(* arith_base.formal *)
+formal ArithBase on HA
+theorem succ_cong (a b : N) : a = b |- succ(a) = succ(b)
+proof
+  eq_subst[x. succ(a) = succ(x), a, b](h, eq_refl)
+qed
+theorem add_assoc : forall a b c : N, add(add(a, b), c) = add(a, add(b, c))
+proof
+  all_I(\a. all_I(\b. all_I(\c. induction[k. add(add(a, b), k) = add(a, add(b, k)), c](
+    eq_refl,
+    \k ih. conv succ(add(add(a, b), k)) = succ(add(a, add(b, k)))
+           by succ_cong(ih)))))
+qed
+```
+
+`sfc corpus` affiche, entre autres :
+
+```
+theory HA (corpus/ha.theory) : sur Arith, ordre (2,1), logique intuitionniste
+  def add : ordre minimal (0,0)
+  rule induction : ordre minimal (0,1)
+formal ArithBase (corpus/arith_base.formal) : sur HA
+  theorem add_assoc : forall a : N, forall b : N, forall c : N, add(add(a, b), c) = add(a, add(b, c))
+      ordre minimal (1,1) (énoncé (1,1)) ; preuve de 9 nœud(s), vérifiée par le noyau
+```
+
+et `sfc rocq` produit, dans `formal_ArithBase.v`, entre autres :
+
+```coq
+(** add_assoc : forall a : N, forall b : N, forall c : N, add(add(a, b), c) = add(a, add(b, c)) *)
+Theorem add_assoc :
+  ArithBase__provable []
+    []
+    (tall (sB "N") (tall (sB "N") (tall (sB "N") (teq (sB "N") (sc "add" [sc "add" [v 2; v 1]; v 0]) …))))
+Proof. exact (Kernel.valid_provable … ArithBase__valid Logic.eq_refl). Qed.
+```
+
+## 3. Les fichiers sources
+
+Détails dans `doc/grammaire.md`. En bref :
+
+- **`.sig`** (`sig S extends S₁, …`) : sortes de base, symboles (la
+  spécification donne l'arité **du métalangage** : `[N, [N, s] -> s, N] ->
+  s` ; `N -> N` sans crochets est une sorte flèche **objet**), paramètres de
+  sorte avec gardes (`where data s`, `where quant s`), conversions
+  orientées (`~>`). λ (`fun x : N. t`), l'application objet (`f u`), les
+  connecteurs, ∀, ∃ et = sont fournis pour toutes les sortes qui
+  conviennent.
+- **`.theory`** (`theory T on S extends T₁, …`) : l'ordre `order (n, p)`
+  (ou `omega`), la logique (`intuitionistic` ou `classical`, héritées),
+  des définitions δ (`def`), des axiomes (`axiom`) et des règles
+  (`rule … ==> …`, prémisses à variables propres et hypothèses).
+- **`.formal`** (`formal F on T uses F₁, …`) : des abréviations δ (`def`)
+  et des théorèmes `theorem nom{params} (métavariables) : [contexte]
+  hypothèses |- énoncé proof π qed`. Un théorème prouvé devient une
+  **règle dérivée** de même nom. Les déclarations d'un fichier peuvent
+  venir dans n'importe quel ordre : `sfc` les trie et refuse les cycles.
+
+## 4. Écrire des preuves
+
+Un terme de preuve est une hypothèse `h`, une application de règle
+`R{sortes}[instances](sous-preuves)` ou une conversion `conv φ by π`. Une
+sous-preuve d'une prémisse qui lie des variables propres ou des
+hypothèses commence par `\x … h … .` ; les hypothèses non nommées sont
+inaccessibles. Les règles sont celles du prélude (table ci-dessous), les
+axiomes et règles de la théorie, et les théorèmes déjà prouvés.
+
+| Règle | Instances | Prémisses | Conclusion |
+|---|---|---|---|
+| `imp_I` | A, B | A ⊢ B | A -> B |
+| `imp_E` | A, B | A -> B ; A | B |
+| `and_I` | A, B | A ; B | A /\ B |
+| `and_E1`, `and_E2` | A, B | A /\ B | A (resp. B) |
+| `or_I1`, `or_I2` | A, B | A (resp. B) | A \/ B |
+| `or_E` | A, B, C | A \/ B ; A ⊢ C ; B ⊢ C | C |
+| `top_I` | | | True |
+| `bot_E` | A | False | A |
+| `all_I{s}` | P : [s] -> O | [x : s] ⊢ P(x) | forall x : s, P(x) |
+| `all_E{s}` | P, t : s | forall x : s, P(x) | P(t) |
+| `ex_I{s}` | P, t : s | P(t) | exists x : s, P(x) |
+| `ex_E{s}` | P, C | exists x : s, P(x) ; [x : s] P(x) ⊢ C | C |
+| `eq_refl{s}` | t : s | | t = t |
+| `eq_subst{s}` | P, t1, t2 | t1 = t2 ; P(t1) | P(t2) |
+| `em` (classique) | A | | A \/ ~ A |
+
+Ce que `sfc` fait pour l'utilisateur :
+
+- **Inférence des instances** (`[…]` omis, ou `_`) et des sortes (`{…}`
+  omis) : unification de la conclusion avec le but, puis des prémisses
+  avec les hypothèses et les règles à instances données ; une inconnue
+  appliquée à des variables distinctes est résolue par abstraction
+  (`all_I(\n. …)`, `ex_E(h, \x hx. …)`, `eq_subst(h, eq_refl)`). Un prédicat
+  appliqué à un terme qui n'est pas une variable (`induction`, `all_E`) se
+  donne explicitement.
+- **Conversion** : `conv φ by π` normalise φ et le but par β, les δ et
+  les conversions de la `sig`, et construit le certificat. La conversion
+  est aussi implicite quand une hypothèse ou une conclusion connue n'est
+  pas syntaxiquement le but : `h : add(n, zero) = zero` prouve `n = zero`,
+  `eq_refl` prouve `add(zero, zero) = zero`.
+- **Erreurs** localisées, par exemple :
+
+```
+f.formal:3:7: erreur : l'hypothèse « h » prouve « a = zero », mais le but est « x = zero » (formules non convertibles)
+f.formal:2:7: erreur : « eq_refl » prouve « add(zero, zero) = add(zero, zero) », mais le but est « add(zero, zero) = succ(zero) » (formes normales différentes : « zero = zero » et « zero = succ(zero) »)
+f.formal:3:26: erreur : impossible d'inférer « t1 » (instance n°2 de « eq_subst ») : la donner explicitement
+f.formal:3:7: erreur : la sorte N -> N, de grade (1,0), n'est pas quantifiable à l'ordre (1,1)
+```
+
+## 5. Ce qui est garanti
+
+- **Le noyau** (`theories/Assistant/`, au-dessus de `theories/Checker/`)
+  est prouvé correct en Rocq, sans axiome : un jugement accepté est
+  dérivable dans la théorie (`kcheck_sound`), et une table de règles
+  dérivées validée ne contient que des théorèmes (`valid_provable`).
+- **Les fichiers Rocq générés** ne contiennent que des données et deux
+  sortes de preuves : la validité de la table (`vm_compute`) et un `exact`
+  par théorème. Leur énoncé est `tprovable Γ Ξ φ` : le jugement est
+  dérivable **dans la théorie de base** (règles de la `theory`), dans le
+  système de calcul étendu par les définitions δ. Ils ne font confiance
+  qu'à Rocq et aux fichiers de `theories/` : ni au front-end, ni à
+  l'extraction.
+- **`sfc` seul** fait confiance, en plus, à l'extraction OCaml du noyau.
+  Le front-end (analyse, inférence, recherche des certificats) n'est pas
+  dans la base de confiance : une erreur de sa part donne un refus du
+  noyau (code 3), pas un théorème faux.
+- **Non certifié** : l'ordre minimal affiché (un calcul du front-end) ; la
+  conservativité d'un fichier `formal` (ses δ) sur sa théorie, justifiée
+  sur papier (§ 14 du document récapitulatif) ; les contraintes des
+  définitions δ (acyclicité, pas de symbole défini dans un membre gauche),
+  qui ne servent pas à la correction. Un théorème paramétré par des sortes
+  n'a pas de `Theorem` Rocq : il n'est vérifié qu'aux instances utilisées.
+
+## 6. Le code
 
 | Dossier | Contenu |
 |---|---|
-| `doc/grammaire.md` | grammaire des fichiers `.sig`, `.theory`, `.formal` |
-| `corpus/` | le corpus d'acceptation (HA et PA à l'ordre (2,1)) ; `corpus/rocq/` : les fichiers Rocq générés à partir du corpus, et `build.sh` qui les régénère et les compile |
-| `extracted/` | le noyau extrait de `theories/Assistant/Extract.v` (bibliothèque `sfkernel`, ne pas modifier à la main) |
-| `front/` | le front-end (bibliothèque `sffront`) : lexique, grammaire menhir (`parser.mly`), élaboration des énoncés et des preuves, projet |
+| `front/` | le front-end (bibliothèque `sffront`) |
 | `bin/` | l'exécutable `sfc` |
-| `tests/` | tests du front-end (corpus accepté, fichiers et preuves fautifs refusés) |
-| `bench/` | mesures du noyau extrait et de `vm_compute` (phase 4) |
+| `extracted/` | le noyau extrait par `theories/Assistant/Extract.v` (bibliothèque `sfkernel` ; ne pas modifier à la main) |
+| `corpus/` | le corpus d'acceptation ; `corpus/rocq/` : le corpus généré en Rocq, versionné, et `build.sh` |
+| `tests/` | les tests (`dune test`) |
+| `bench/` | les mesures du noyau extrait et de `vm_compute` (phase 4) |
+| `doc/grammaire.md` | la grammaire |
 
-## Utilisation
+Les modules de `front/`, dans l'ordre du traitement :
 
-Depuis ce dossier, avec OCaml ≥ 4.14, dune ≥ 3 et menhir (paquet opam
-`menhir`, ou paquet de la distribution ; seul l'exécutable sert, le code
-généré n'a pas besoin de bibliothèque) ; le noyau extrait est versionné :
-il n'est pas nécessaire de recompiler Rocq.
+- `lexer.ml` (lexique écrit à la main : commentaires imbriqués, `c(x)`
+  distingué de `f (x)`), **`parser.mly`** (la grammaire menhir, sans
+  conflit, qui fait référence), `parse.ml`, `ast.ml`, `pp.ml` ;
+- `sorts.ml` : sortes à paramètres et inconnues, unification, grades et
+  ordres (comme `Free.v`) ;
+- `elab.ml` : noms, sortes, désucrage vers les termes bruts du noyau (de
+  Bruijn), η-expansion des δ, contrôle de l'ordre et ordre minimal des
+  énoncés ;
+- `proof.ml` : élaboration des preuves vers les preuves du noyau
+  (substitution héréditaire, unification sur les motifs, certificats de
+  conversion par normalisation, ordre minimal des preuves) ;
+- `project.ml` : chargement, graphe des fichiers et des déclarations,
+  héritage, tables complètes, confrontation de chaque énoncé avec le noyau
+  extrait (`kform_ok`…), vérification des preuves (`entry_ok`, `valid_b`) ;
+- `rocq.ml` : la génération Rocq ; `main.ml` : la ligne de commande.
 
-```sh
-dune build                      # tout compiler
-dune exec sfc -- corpus         # vérifier le corpus
-dune test                       # les tests du front-end
-./bench/run.sh quick            # les mesures, petites tailles
-dune exec sfc -- rocq -o DOSSIER --sf THEORIES corpus   # générer les fichiers Rocq
-./corpus/rocq/build.sh          # régénérer et compiler le corpus en Rocq
-```
+## 7. Tests et mesures
 
-`sfc FICHIERS-OU-DOSSIERS…` charge les fichiers, résout les dépendances
-(`extends`, `on`, `uses`), élabore chaque déclaration vers les tables du
-noyau, **élabore et fait vérifier par le noyau extrait chaque preuve**, et
-affiche pour chaque définition, axiome, règle et théorème son **ordre
-minimal** (pour un théorème : énoncé et preuve), et la taille de chaque
-preuve. Les erreurs sont localisées (`fichier:ligne:colonne`).
+`dune test` (environ 80 cas) : le corpus ; des fichiers acceptés
+(inférence, conversion implicite, logique classique, théorèmes paramétrés,
+ordre minimal venu de la preuve) ; une cinquantaine de refus avec leur
+message (syntaxe, noms, sortes, arités, lieurs, gardes, cycles de
+définitions, de théorèmes et de fichiers, inclusions de théories, preuves
+fausses, instances non inférables, **variable propre** (∀I et ∃E),
+**ordre trop petit** (dans l'énoncé et dans la preuve seule)) ; des refus
+du noyau seul (preuve altérée, variable propre) ; la fraîcheur du corpus
+généré. `corpus/rocq/build.sh` vérifie en plus qu'une preuve altérée dans
+un fichier généré fait échouer sa compilation.
 
-## Le front-end (phase 5)
+Corpus : 8 fichiers, 17 théorèmes (HA, PA, une extension de signature et
+de théorie, réutilisation par `uses`, règles dérivées paramétrées par une
+sorte, associativité et commutativité de l'addition, 0 · n = 0, élimination
+de la double négation). `sfc corpus` : quelques millisecondes. Rocq : les
+8 fichiers générés (environ 1 300 lignes) compilent en 3 à 4 s, dont
+0,25 s de démarrage de Rocq par fichier ; `./check.sh` prend environ 5 s.
+Mesures du noyau (phase 4) : `bench/run.sh` ; `vm_compute` est 7 à 70 fois
+plus lent que le noyau extrait.
 
-- **`parser.mly` : la grammaire** (menhir, sans conflit), qui fait
-  référence ; `lexer.ml` : le lexique, écrit à la main (commentaires
-  imbriqués, distinction `c(x)` / `f (x)`) ; `parse.ml` : le branchement des
-  deux ; `ast.ml` : la syntaxe abstraite ; `pp.ml` : l'affichage.
-- `sorts.ml` : sortes avec paramètres de gabarit et inconnues, unification,
-  grades et ordres (comme `Free.v`).
-- `elab.ml` : résolution des noms, inférence des sortes (paramètres de sorte
-  des symboles omis), désucrage (`~`, `<->`, lieurs multiples) vers les
-  termes bruts du noyau (indices de de Bruijn), η-expansion des paramètres
-  dans les règles δ, contrôle de l'ordre de la théorie (existence des
-  sortes, quantifiabilité, gardes) et ordre minimal.
-- `project.ml` : chargement, graphe des fichiers, tri des définitions et
-  des théorèmes d'un fichier selon leurs dépendances (D9), héritage
-  (`extends`, `uses`), tables complètes du noyau, et **confrontation avec le
-  noyau extrait** : chaque énoncé, règle et définition sans paramètre de
-  sorte est aussi élaboré par le noyau (`kform_ok`, `krule_ok`, `kconv_ok`),
-  et un désaccord est une erreur interne.
+## 8. Limites et suite
 
-## Les preuves (phase 6)
-
-- `proof.ml` : élaboration des termes de preuve vers les preuves du noyau
-  (`rproof`). Termes internes à arguments annotés par leur nombre de
-  lieurs, **substitution héréditaire**, inconnues de terme (instances
-  omises ou `_`) et **unification du premier ordre étendue aux motifs**
-  (conclusion contre but, puis prémisses contre les sous-preuves qui se
-  lisent sans but) ; **recherche des certificats de conversion** par
-  normalisation des deux côtés (β, δ, conversions de la `sig`, la plus
-  interne d'abord), y compris pour une conversion implicite ; ordre minimal
-  de la preuve ; messages localisés (formes normales en cas d'échec).
-- `project.ml` : chaque théorème devient une règle dérivée du noyau
-  (`dtemplate`) ; sans paramètre de sorte, il est vérifié par le noyau
-  extrait (`entry_ok`) puis utilisé sans revérification (`dchecked`) ;
-  paramétré par des sortes, il est revérifié par le noyau à chaque instance
-  (`dlazy`) ; la table de chaque fichier `formal` est validée (`valid_b`).
-  Les théorèmes des fichiers `uses` sont revalidés dans la théorie du
-  fichier qui les utilise.
-
-Détails et exemples : `doc/grammaire.md`, § « Termes de preuve ». Les tests
-(`dune test`) couvrent l'inférence, la conversion implicite, la logique
-classique, les théorèmes paramétrés, l'ordre minimal venu de la preuve,
-une quinzaine d'erreurs de preuve, et le refus par le noyau d'une preuve
-altérée.
-
-## La génération Rocq (phase 7)
-
-`sfc rocq -o DOSSIER --sf THEORIES FICHIERS…` écrit un fichier `.v` par
-fichier source (`sig_Arith.v`, `theory_HA.v`, `formal_ArithBase.v`…) et un
-`_CoqProject` (`-Q THEORIES SF -Q . SFGen`, `THEORIES` étant relatif au
-dossier de sortie) ; on compile par `rocq makefile -f _CoqProject -o
-Makefile && make`, après avoir compilé `theories/` (`make` à la racine).
-
-- **sig** : un `sdecl` par symbole, un `ctemplate` par conversion
-  (`Arith__s_zero`, `Arith__c_rec_zero`), puis les tables complètes
-  (`Arith__table`, `Arith__convs`), signatures étendues comprises.
-- **theory** : l'ordre (`HA__n`, `HA__p`, `HA__hO`), un symbole et sa δ
-  par définition, un `rtemplate` par axiome ou règle, les trois tables du
-  noyau (`HA__table`, `HA__convs` avec le prélude β, `HA__rules` avec le
-  prélude logique) et `HA__provable`.
-- **formal** : ses définitions, les tables étendues, un `dtemplate` par
-  théorème (`ArithBase__t_zero_add`, avec la preuve élaborée par le
-  front-end), la table des règles dérivées (`ArithBase__derived`, théorèmes
-  des fichiers `uses` compris), **sa validité** (`ArithBase__valid`, par
-  `valid_b_valid` et `vm_compute` : chaque théorème sans paramètre de sorte
-  y est vérifié une fois), puis un `Theorem` par théorème sans paramètre
-  de sorte, dont l'énoncé est écrit en entier et la preuve est
-  `Kernel.valid_provable … ArithBase__valid eq_refl`, sans autre calcul.
-
-L'énoncé d'un théorème est `F__provable Γ Ξ φ`, c'est-à-dire
-`Kernel.tprovable` : le jugement s'élabore et il est dérivable **dans la
-théorie de base** (règles de la `theory`, sans les règles dérivées), dans
-le système de calcul étendu par les définitions δ. Chaque théorème est
-précédé de son énoncé en syntaxe de surface. Les termes sont écrits avec
-les abréviations transparentes de `theories/Assistant/Gen.v` (`sc "add"
-[a; b]`, `teq`, `pr`, `crule`, `ccong`…). Un théorème paramétré par des
-sortes n'a pas de `Theorem` à lui : il est dans la table (`dlazy`) et
-vérifié à chaque instance où un autre théorème l'utilise.
-
-Le corpus généré est versionné dans `corpus/rocq/` ; `dune test` vérifie
-qu'il est à jour. Compilation (`corpus/rocq/build.sh`) : environ 2,2 s
-pour les 7 fichiers, dont 0,25 s de démarrage de Rocq par fichier ;
-`formal_ArithBase.v` (10 théorèmes, 467 lignes) prend 0,55 s. Une preuve
-altérée dans un fichier généré fait échouer la validité (`vm_compute`
-donne `false`).
+- Unification d'ordre supérieur limitée aux motifs ; pas de tactiques.
+- La recherche de conversion suppose les conversions de la `sig`
+  confluentes et terminantes (100 000 pas au plus).
+- Les preuves du noyau portent les instances complètes et les certificats
+  les termes intermédiaires : leur taille croît vite avec les calculs.
+- Après la preuve de concept (phase 9 de la feuille de route) : théorème
+  de traduction et interprétations entre théories, conservativité des
+  `formal` certifiée, monotonicité en (n,p), conditions de bord sur les
+  schémas (mathématiques à rebours), constructeurs de sortes, sous-types
+  et quotients, définitions par description.
