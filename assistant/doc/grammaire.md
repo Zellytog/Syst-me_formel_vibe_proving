@@ -52,7 +52,9 @@ arg ::= t                        argument de spécification ι s
 analyseurs sont distincts. Les noms sont résolus à l'analyse : variables liées
 d'abord, puis métavariables, puis symboles et définitions.
 
-Précisions fixées par le front-end (`sfc`, phase 5) :
+La grammaire exacte est celle de **`front/parser.mly`** (menhir, sans
+conflit) : ce document en donne le sens. Précisions fixées par le
+front-end (`sfc`, phase 5) :
 
 - **`c(…)` et `f (…)`** : une parenthèse collée au nom donne les arguments
   du symbole ou de la variable du métalangage ; séparée par une espace,
@@ -60,7 +62,11 @@ Précisions fixées par le front-end (`sfc`, phase 5) :
 - **Priorités**, de la plus faible à la plus forte : `forall`, `exists`,
   `fun` (qui portent aussi loin que possible à droite), `<->` (non
   associatif), `->` (à droite), `\/`, `/\` (à droite), `~`, `=` (non
-  associatif), l'application objet (à gauche).
+  associatif), l'application objet (à gauche). Sans parenthèses, un
+  quantificateur ne peut être qu'en dernière position : `A /\ forall x : N, B`
+  se lit `A /\ (forall x : N, (B))`, et `(forall x : N, A) /\ B` demande les
+  parenthèses.
+- **Paramètres de sorte** séparés par des virgules : `{s, t}`.
 - **Paramètres de sorte omis** : `add(m, n)`, `rec(z, k r. succ(r), n)` ;
   ils sont inférés par unification. Un paramètre qu'aucun argument ne
   détermine doit être donné (« sorte non déterminée »).

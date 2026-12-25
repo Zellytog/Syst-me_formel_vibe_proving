@@ -1,38 +1,30 @@
-(* Analyse lexicale. Les mots-clés sont des identificateurs, reconnus par
-   l'analyseur syntaxique. Un jeton retient s'il suit immédiatement le
-   précédent ([adj]) : « c(x) » applique le symbole c, « f (x) » est une
-   application de la langue objet. *)
+(* Analyse lexicale, écrite à la main (commentaires imbriqués, identificateurs
+   UTF-8). Une parenthèse collée à un nom ou à « } » est LPAREN_ARGS :
+   « c(x) » applique le symbole c, « f (x) » est une application de la
+   langue objet. *)
 
-type token =
-  | IDENT of string
-  | INT of int
-  | LPAREN | RPAREN | LBRACK | RBRACK | LBRACE | RBRACE
-  | COMMA | DOT | COLON | SEMI
-  | ARROW      (* -> *)
-  | IFF        (* <-> *)
-  | AND        (* /\ *)
-  | OR         (* \/ *)
-  | NOT        (* ~ *)
-  | EQ         (* = *)
-  | TURNSTILE  (* |- *)
-  | LONGARROW  (* ==> *)
-  | LEADSTO    (* ~> *)
-  | DEFEQ      (* := *)
-  | BACKSLASH  (* \ *)
-  | UNDERSCORE (* _ *)
-  | EOF
+open Parser
 
-type tok = { tok : token; loc : Loc.t; adj : bool }
+type tok = { tok : token; loc : Loc.t }
+
+let keywords = [
+  "sig", SIG; "theory", THEORY; "formal", FORMAL; "extends", EXTENDS; "on", ON;
+  "uses", USES; "sort", SORT; "symbol", SYMBOL; "conv", CONV; "where", WHERE;
+  "order", ORDER; "logic", LOGIC; "def", DEF; "axiom", AXIOM; "rule", RULE;
+  "theorem", THEOREM; "proof", PROOF; "qed", QED; "forall", FORALL;
+  "exists", EXISTS; "fun", FUN; "by", BY; "True", TRUE; "False", FALSE ]
 
 let show = function
   | IDENT s -> s
   | INT n -> string_of_int n
-  | LPAREN -> "(" | RPAREN -> ")" | LBRACK -> "[" | RBRACK -> "]"
+  | LPAREN | LPAREN_ARGS -> "(" | RPAREN -> ")" | LBRACK -> "[" | RBRACK -> "]"
   | LBRACE -> "{" | RBRACE -> "}" | COMMA -> "," | DOT -> "." | COLON -> ":"
   | SEMI -> ";" | ARROW -> "->" | IFF -> "<->" | AND -> "/\\" | OR -> "\\/"
   | NOT -> "~" | EQ -> "=" | TURNSTILE -> "|-" | LONGARROW -> "==>"
   | LEADSTO -> "~>" | DEFEQ -> ":=" | BACKSLASH -> "\\" | UNDERSCORE -> "_"
   | EOF -> "fin de fichier"
+  | t -> (match List.find_opt (fun (_, t') -> t' = t) keywords with
+      | Some (k, _) -> k | None -> "?")
 
 let is_ident_start c =
   (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || Char.code c >= 128
@@ -47,7 +39,12 @@ let tokenize (file : string) (s : string) : tok array =
   let i = ref 0 in
   let adj = ref false in
   let loc_at j = { Loc.file; line = !line; col = j - !bol + 1 } in
-  let push t j = toks := { tok = t; loc = loc_at j; adj = !adj } :: !toks; adj := true in
+  let push t j =
+    (* une parenthèse collée à un nom ou à « } » ouvre des arguments *)
+    let t = match t, !toks with
+      | LPAREN, { tok = (IDENT _ | RBRACE); _ } :: _ when !adj -> LPAREN_ARGS
+      | _ -> t in
+    toks := { tok = t; loc = loc_at j } :: !toks; adj := true in
   let newline j = incr line; bol := j + 1 in
   while !i < n do
     let c = s.[!i] in
@@ -70,7 +67,8 @@ let tokenize (file : string) (s : string) : tok array =
     end
     else if is_ident_start c then begin
       while !i < n && is_ident_char s.[!i] do incr i done;
-      push (IDENT (String.sub s start (!i - start))) start
+      let w = String.sub s start (!i - start) in
+      push (match List.assoc_opt w keywords with Some k -> k | None -> IDENT w) start
     end
     else if c >= '0' && c <= '9' then begin
       while !i < n && s.[!i] >= '0' && s.[!i] <= '9' do incr i done;
@@ -107,5 +105,5 @@ let tokenize (file : string) (s : string) : tok array =
       push tok start
     end
   done;
-  toks := { tok = EOF; loc = loc_at n; adj = false } :: !toks;
+  toks := { tok = EOF; loc = loc_at n } :: !toks;
   Array.of_list (List.rev !toks)

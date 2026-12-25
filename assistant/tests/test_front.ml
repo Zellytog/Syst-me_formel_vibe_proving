@@ -53,8 +53,34 @@ let formal extra = ("f.formal", "formal F on HA\n" ^ extra)
 
 let thm stmt = "theorem t : " ^ stmt ^ "\nproof h qed\n"
 
+(* La grammaire : on relit l'énoncé et on le réaffiche (Pp met les
+   parenthèses nécessaires, d'où la structure lue). *)
+let expect_parse src expected =
+  let f = Parse.parse_file "t.formal" ("formal F on T\ntheorem t : " ^ src ^ "\nproof h qed\n") in
+  match f.Ast.decls with
+  | [Ast.DTheorem r] ->
+      let got = Pp.term r.Ast.concl in
+      if got = expected then Printf.printf "ok   lecture : %s\n" src
+      else (incr failures; Printf.printf "ÉCHEC lecture : %s donne %s au lieu de %s\n" src got expected)
+  | _ -> incr failures; Printf.printf "ÉCHEC lecture : %s\n" src
+
 let () =
   Random.self_init ();
+  List.iter (fun (a, b) -> expect_parse a b) [
+    ("A -> B -> C", "A -> B -> C");
+    ("(A -> B) -> C", "(A -> B) -> C");
+    ("A /\\ B \\/ C", "A /\\ B \\/ C");
+    ("A /\\ (B \\/ C)", "A /\\ (B \\/ C)");
+    ("~ A /\\ B", "~ A /\\ B");
+    ("A <-> B -> C", "A <-> B -> C");
+    ("a = b -> c = d", "a = b -> c = d");
+    ("A /\\ forall x : N, B -> C", "A /\\ (forall x : N, B -> C)");
+    ("~ forall x : N, A", "~ (forall x : N, A)");
+    ("A -> ~ exists x y : N, x = y", "A -> ~ (exists x : N, exists y : N, x = y)");
+    ("f (succ(x)) = f x y", "f succ(x) = f x y");
+    ("succ((x)) = c{N, N -> N}(k r. r, (x))", "succ(x) = c{N, N -> N}(k r. r, x)");
+    ("(fun x : N -> N. x zero) = g", "(fun x : N -> N. x zero) = g");
+  ];
   (* le corpus *)
   (match Project.load ["../corpus"] with
    | p -> Printf.printf "ok   corpus : %d fichiers\n" (List.length p.Project.order_)
@@ -122,7 +148,9 @@ let () =
     "n'est pas incluse dans HA";
   expect_error "hypothèse nommée sans |-" [arith; ha ""; formal "theorem t : h : True\nproof h qed\n"]
     "hypothèse nommée sans";
-  expect_error "syntaxe" [arith; ha ""; formal (thm "zero = ")] "terme attendu";
+  expect_error "syntaxe" [arith; ha ""; formal (thm "zero = ")] "erreur de syntaxe : « proof » inattendu";
+  expect_error "lieurs mal formés" [arith; ha ""; formal (thm "rec{N}(zero, succ(k) r. r, zero) = zero")]
+    "lieurs attendus avant « . »";
   expect_error "commentaire" [("a.sig", "sig A (* non fermé\n")] "commentaire non terminé";
   (* le noyau refuse ce que le front-end refuse *)
   let tbl = [] in

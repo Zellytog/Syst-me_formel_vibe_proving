@@ -357,7 +357,7 @@ let check_ext (f : file) =
     Loc.error (fst f.fname) "un fichier %s doit avoir l'extension %s" (kind_name f.kind) expected
 
 let load (paths : string list) : project =
-  let files = List.map Parser.parse_path (expand_paths paths) in
+  let files = List.map Parse.parse_path (expand_paths paths) in
   List.iter check_ext files;
   let byname = Hashtbl.create 16 in
   List.iter (fun f ->
