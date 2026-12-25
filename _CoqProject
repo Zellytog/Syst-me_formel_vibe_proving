@@ -63,6 +63,7 @@ theories/Extensions/Admissible.v
 theories/Extensions/Same.v
 theories/Extensions/Definitional.v
 theories/Extensions/DefSound.v
+theories/Extensions/TrGraph.v
 theories/Extensions/Examples.v
 theories/Models/Calculus.v
 theories/Models/Hyperdoctrine.v
