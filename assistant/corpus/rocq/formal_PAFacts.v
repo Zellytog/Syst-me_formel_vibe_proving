@@ -28,6 +28,7 @@ Definition PAFacts__t_dn : dtemplate :=
      dt_guards := [];
      dt_ctx := [sι sOO];
      dt_hyps := [timp (timp (v 0) tbot) tbot];
+     dt_lprems := [];
      dt_concl := v 0;
      dt_proof := pr ("or_E", []) [v 0; timp (v 0) tbot; v 0]
                    [ pr ("em", []) [v 0] [];
@@ -43,6 +44,7 @@ Definition PAFacts__t_stable_zero : dtemplate :=
      dt_guards := [];
      dt_ctx := [];
      dt_hyps := [];
+     dt_lprems := [];
      dt_concl := tall (sB "N")
                    (timp (timp (timp (teq (sB "N") (v 0) (sc "zero" [])) tbot) tbot)
                       (teq (sB "N") (v 0) (sc "zero" [])));
@@ -62,6 +64,7 @@ Definition PAFacts__t_zero_dec : dtemplate :=
      dt_guards := [];
      dt_ctx := [];
      dt_hyps := [];
+     dt_lprems := [];
      dt_concl := tall (sB "N")
                    (tor (teq (sB "N") (v 0) (sc "zero" []))
                       (timp (teq (sB "N") (v 0) (sc "zero" [])) tbot));
@@ -78,6 +81,7 @@ Definition PAFacts__t_nn_zero_add : dtemplate :=
      dt_guards := [];
      dt_ctx := [];
      dt_hyps := [];
+     dt_lprems := [];
      dt_concl := tall (sB "N")
                    (timp (timp (teq (sB "N") (sc "add" [sc "zero" []; v 0]) (v 0)) tbot) tbot);
      dt_proof := pr ("all_I", [sB "N"])
@@ -96,6 +100,8 @@ Definition PAFacts__derived : dtable :=
     dchecked PAFacts__t_zero_dec;
     dchecked PAFacts__t_stable_zero;
     dchecked PAFacts__t_dn;
+    dchecked ArithBase__t_zero_add_bis;
+    dchecked ArithBase__t_ind_all;
     dchecked ArithBase__t_zero_mul;
     dchecked ArithBase__t_add_assoc;
     dchecked ArithBase__t_add_comm;
@@ -118,7 +124,7 @@ Definition PAFacts__provable := tprovable PA__n PA__p PA__hO PAFacts__table PAFa
 (** dn (A : O) : h : ~ ~ A |- A *)
 Theorem dn :
   PAFacts__provable [sι sOO] [timp (timp (v 0) tbot) tbot] (v 0).
-Proof. exact (Kernel.valid_provable PA__n PA__p PA__hO PAFacts__table PAFacts__convs PA__rules PAFacts__derived 3 PAFacts__t_dn PAFacts__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable PA__n PA__p PA__hO PAFacts__table PAFacts__convs PA__rules PAFacts__derived 3 PAFacts__t_dn PAFacts__valid Logic.eq_refl Logic.eq_refl). Qed.
 
 (** stable_zero : forall n : N, ~ ~ n = zero -> n = zero *)
 Theorem stable_zero :
@@ -126,18 +132,18 @@ Theorem stable_zero :
     (tall (sB "N")
        (timp (timp (timp (teq (sB "N") (v 0) (sc "zero" [])) tbot) tbot)
           (teq (sB "N") (v 0) (sc "zero" [])))).
-Proof. exact (Kernel.valid_provable PA__n PA__p PA__hO PAFacts__table PAFacts__convs PA__rules PAFacts__derived 2 PAFacts__t_stable_zero PAFacts__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable PA__n PA__p PA__hO PAFacts__table PAFacts__convs PA__rules PAFacts__derived 2 PAFacts__t_stable_zero PAFacts__valid Logic.eq_refl Logic.eq_refl). Qed.
 
 (** zero_dec : forall n : N, n = zero \/ ~ n = zero *)
 Theorem zero_dec :
   PAFacts__provable [] []
     (tall (sB "N")
        (tor (teq (sB "N") (v 0) (sc "zero" [])) (timp (teq (sB "N") (v 0) (sc "zero" [])) tbot))).
-Proof. exact (Kernel.valid_provable PA__n PA__p PA__hO PAFacts__table PAFacts__convs PA__rules PAFacts__derived 1 PAFacts__t_zero_dec PAFacts__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable PA__n PA__p PA__hO PAFacts__table PAFacts__convs PA__rules PAFacts__derived 1 PAFacts__t_zero_dec PAFacts__valid Logic.eq_refl Logic.eq_refl). Qed.
 
 (** nn_zero_add : forall n : N, ~ ~ add(zero, n) = n *)
 Theorem nn_zero_add :
   PAFacts__provable [] []
     (tall (sB "N") (timp (timp (teq (sB "N") (sc "add" [sc "zero" []; v 0]) (v 0)) tbot) tbot)).
-Proof. exact (Kernel.valid_provable PA__n PA__p PA__hO PAFacts__table PAFacts__convs PA__rules PAFacts__derived 0 PAFacts__t_nn_zero_add PAFacts__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable PA__n PA__p PA__hO PAFacts__table PAFacts__convs PA__rules PAFacts__derived 0 PAFacts__t_nn_zero_add PAFacts__valid Logic.eq_refl Logic.eq_refl). Qed.
 

@@ -28,6 +28,7 @@ Definition PredFacts__t_pred_add_succ : dtemplate :=
      dt_guards := [];
      dt_ctx := [];
      dt_hyps := [];
+     dt_lprems := [];
      dt_concl := tall (sB "N")
                    (teq (sB "N") (sc "pred" [sc "add" [sc "zero" []; sc "succ" [v 0]]]) (v 0));
      dt_proof := pr ("all_I", [sB "N"])
@@ -63,6 +64,8 @@ Definition PredFacts__t_pred_add_succ : dtemplate :=
 (** Les règles dérivées, la plus récente en tête. *)
 Definition PredFacts__derived : dtable :=
   [ dchecked PredFacts__t_pred_add_succ;
+    dchecked ArithBase__t_zero_add_bis;
+    dchecked ArithBase__t_ind_all;
     dchecked ArithBase__t_zero_mul;
     dchecked ArithBase__t_add_assoc;
     dchecked ArithBase__t_add_comm;
@@ -86,5 +89,5 @@ Definition PredFacts__provable := tprovable HAPred__n HAPred__p HAPred__hO PredF
 Theorem pred_add_succ :
   PredFacts__provable [] []
     (tall (sB "N") (teq (sB "N") (sc "pred" [sc "add" [sc "zero" []; sc "succ" [v 0]]]) (v 0))).
-Proof. exact (Kernel.valid_provable HAPred__n HAPred__p HAPred__hO PredFacts__table PredFacts__convs HAPred__rules PredFacts__derived 0 PredFacts__t_pred_add_succ PredFacts__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HAPred__n HAPred__p HAPred__hO PredFacts__table PredFacts__convs HAPred__rules PredFacts__derived 0 PredFacts__t_pred_add_succ PredFacts__valid Logic.eq_refl Logic.eq_refl). Qed.
 

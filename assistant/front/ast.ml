@@ -54,8 +54,9 @@ type def_r = { name : name; params : name list; args : binder list; ty : ty;
                body : term; guards : guard list }
 
 type theorem_r = { name : name; params : name list; mvars : binder list;
-                   ctx : (name * ty) list; hyps : hyp list; concl : term;
-                   proof : proof; guards : guard list }
+                   ctx : (name * ty) list; hyps : hyp list;
+                   lprems : (string * premise) list;   (* prémisses locales nommées *)
+                   concl : term; proof : proof; guards : guard list }
 
 type decl =
   | DSort of name
@@ -68,7 +69,8 @@ type decl =
   | DAxiom of { name : name; params : name list; mvars : binder list;
                 stmt : term; guards : guard list }
   | DRule of { name : name; params : name list; mvars : binder list;
-               prems : premise list; concl : term; guards : guard list }
+               prems : premise list; pnames : name option list; concl : term;
+               guards : guard list; rproof : proof option }
   | DTheorem of theorem_r
 
 type kind = KSig | KTheory | KFormal

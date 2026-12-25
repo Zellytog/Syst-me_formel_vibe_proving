@@ -308,12 +308,12 @@ Proof. apply (kcheck_sound n2 p1 hO21 ab_table ab_convs ha_rules [] I) with (π 
 (** zero_add, théorème clos : une règle sans prémisse. *)
 Definition d_zero_add : dtemplate :=
   {| dt_name := "zero_add"; dt_arity := 0; dt_guards := []; dt_ctx := [];
-     dt_hyps := []; dt_concl := za_stmt; dt_proof := za_proof |}.
+     dt_hyps := []; dt_concl := za_stmt; dt_lprems := []; dt_proof := za_proof |}.
 
 (** succ_cong (a b : N) : a = b ⊢ succ(a) = succ(b). *)
 Definition d_succ_cong : dtemplate :=
   {| dt_name := "succ_cong"; dt_arity := 0; dt_guards := []; dt_ctx := NN;
-     dt_hyps := [teq N (v 0) (v 1)];
+     dt_hyps := [teq N (v 0) (v 1)]; dt_lprems := [];
      dt_concl := teq N (tsucc (v 0)) (tsucc (v 1));
      dt_proof :=
        prule (R "eq_subst" [N])
@@ -324,7 +324,7 @@ Definition d_succ_cong : dtemplate :=
     preuve est vérifiée à chaque sorte où la règle sert. *)
 Definition d_eq_sym : dtemplate :=
   {| dt_name := "eq_sym"; dt_arity := 1; dt_guards := []; dt_ctx := [st; st];
-     dt_hyps := [teq (sV 0) (v 0) (v 1)];
+     dt_hyps := [teq (sV 0) (v 0) (v 1)]; dt_lprems := [];
      dt_concl := teq (sV 0) (v 1) (v 0);
      dt_proof :=
        prule (R "eq_subst" [sV 0])
@@ -402,7 +402,7 @@ Proof. vm_compute. reflexivity. Qed.
     peut donc pas en tirer ⊢ 0 = 0 ⇒ 0 = succ(0). *)
 Definition d_bad : dtemplate :=
   {| dt_name := "bad"; dt_arity := 0; dt_guards := []; dt_ctx := NN;
-     dt_hyps := [teq N (v 0) (v 1)]; dt_concl := teq N (v 0) (tsucc (v 1));
+     dt_hyps := [teq N (v 0) (v 1)]; dt_concl := teq N (v 0) (tsucc (v 1)); dt_lprems := [];
      dt_proof := prule (R "eq_refl" [N]) (rcons (v 0) rnil) pnil |}.
 
 Example reject_bad_rule : derived_inst n2 p1 hO21 ab_table ab_convs (ab_ro []) d_bad [] = None.
@@ -419,7 +419,7 @@ Proof. vm_compute. reflexivity. Qed.
     placée avant eq_sym (donc plus ancienne), ne peut pas l'utiliser. *)
 Definition d_fwd : dtemplate :=
   {| dt_name := "fwd"; dt_arity := 0; dt_guards := []; dt_ctx := NN;
-     dt_hyps := [teq N (v 0) (v 1)]; dt_concl := teq N (v 1) (v 0);
+     dt_hyps := [teq N (v 0) (v 1)]; dt_concl := teq N (v 1) (v 0); dt_lprems := [];
      dt_proof := prule (R "eq_sym" [N]) (rcons (v 0) (rcons (v 1) rnil)) (pcons (pax 0) pnil) |}.
 
 Example reject_forward : derived_inst n2 p1 hO21 ab_table ab_convs (ab_ro []) d_fwd [] = None.

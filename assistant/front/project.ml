@@ -262,7 +262,10 @@ let elab_theory infos (f : file) : theory_info =
       | DAxiom { name = n; params; mvars; stmt; guards } ->
           let (r, o) = elab_rule env origin ~name:n ~params ~mvars ~prems:[] ~concl:stmt ~guards in
           items := IRule (snd n, true, r, o) :: !items
-      | DRule { name = n; params; mvars; prems; concl; guards } ->
+      | DRule { name = n; params; mvars; prems; concl; guards; rproof; _ } ->
+          (match rproof with
+           | Some p -> Loc.error p.ploc "règle prouvée dans une théorie (à mettre dans un formal)"
+           | None -> ());
           let (r, o) = elab_rule env origin ~name:n ~params ~mvars ~prems ~concl ~guards in
           items := IRule (snd n, false, r, o) :: !items
       | _ -> ()) f.decls;
@@ -298,23 +301,32 @@ let elab_formal infos (f : file) : formal_info =
   List.iter (function
       | DSort (l, _) | DSymbol { name = (l, _); _ } | DConv { name = (l, _); _ } ->
           Loc.error l "déclaration de signature dans un fichier formal"
-      | DAxiom { name = (l, _); _ } | DRule { name = (l, _); _ } ->
-          Loc.error l "axiome ou règle dans un fichier formal (à mettre dans une théorie)"
+      | DAxiom { name = (l, _); _ } | DRule { name = (l, _); rproof = None; _ } ->
+          Loc.error l "axiome ou règle non prouvée dans un fichier formal (à mettre dans une théorie)"
       | DOrder (l, _, _) | DLogic (l, _) -> Loc.error l "l'ordre et la logique sont fixés par la théorie"
       | _ -> ()) f.decls;
   let own_defs = List.map (fun (r : def_r) ->
       (snd r.name, elab_def env name ~name:r.name ~params:r.params ~args:r.args ~ty:r.ty
          ~body:r.body ~guards:r.guards)) (sort_defs f.decls) in
   (* théorèmes, dans l'ordre de leurs dépendances (règles utilisées) *)
-  let ths = List.filter_map (function DTheorem (r : theorem_r) -> Some (snd r.name, r) | _ -> None) f.decls in
+  let ths = List.filter_map (function
+      | DTheorem (r : theorem_r) -> Some (snd r.name, r)
+      | DRule { name; params; mvars; prems; pnames; concl; guards; rproof = Some proof } ->
+          (* règle dérivée : toutes ses prémisses sont locales, nommées p1, p2, … par défaut *)
+          let lprems = List.mapi (fun i (n, p) ->
+              ((match n with Some (_, x) -> x | None -> "p" ^ string_of_int (i + 1)), p))
+              (List.combine pnames prems) in
+          Some (snd name, ({ name; params; mvars; ctx = []; hyps = []; lprems; concl; proof; guards }
+                           : theorem_r))
+      | _ -> None) f.decls in
   let names = List.map fst ths in
   let nodes = List.map (fun (x, (r : theorem_r)) ->
-      let deps = rules_of_proof [] [] r.proof in
+      let deps = rules_of_proof (List.map fst r.lprems) [] r.proof in
       (x, fst r.name, List.filter (fun y -> List.mem y names) deps)) ths in
   let own_thms = List.map (fun x ->
       let (r : theorem_r) = List.assoc x ths in
       elab_theorem env name ~name:r.name ~params:r.params ~mvars:r.mvars ~ctxv:r.ctx
-        ~hyps:r.hyps ~concl:r.concl ~proof:r.proof ~guards:r.guards)
+        ~hyps:r.hyps ~lprems:r.lprems ~concl:r.concl ~proof:r.proof ~guards:r.guards)
       (topo "théorèmes" nodes) in
   let own_syms = List.map (fun (x, _) -> Hashtbl.find env.syms x) own_defs in
   let fi_defs = defs @ own_syms in
@@ -334,7 +346,7 @@ let elab_formal infos (f : file) : formal_info =
   List.iter (fun (t : thm) ->
       let r = Proof.prove_theorem env rules cv t in
       let d = { K.dt_name = t.th_name; dt_arity = List.length t.th_pnames; dt_guards = t.th_guards;
-                dt_ctx = t.th_ctx; dt_hyps = t.th_hyps; dt_concl = t.th_concl;
+                dt_ctx = t.th_ctx; dt_hyps = t.th_hyps; dt_lprems = t.th_lprems; dt_concl = t.th_concl;
                 dt_proof = r.Proof.pr_proof } in
       let checked = t.th_pnames = [] in
       if checked && not (K.entry_ok n p tbl ct (K.rules_of n p tbl ct rt !ds) d) then

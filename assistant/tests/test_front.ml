@@ -266,7 +266,7 @@ proof all_E[f. f zero = f zero, fun x : N. zero](tf) qed
    let eq a b = K.Rsym (K.TEq (K.SB "N"), K.Rcons (a, K.Rcons (b, K.Rnil))) in
    let v i = K.Rvar (i, K.Rnil) in
    let d = { K.dt_name = "bad"; dt_arity = 0; dt_guards = []; dt_ctx = [K.SSpec ([], K.SB "N")];
-             dt_hyps = [eq (v 0) zero];
+             dt_hyps = [eq (v 0) zero]; dt_lprems = [];
              dt_concl = K.Rsym (K.TAll (K.SB "N"), K.Rcons (eq (v 0) zero, K.Rnil));
              dt_proof = K.Prule (("all_I", [K.SB "N"]), K.Rcons (eq (v 0) zero, K.Rnil),
                                  K.Pcons (K.Pax 0, K.Pnil)) } in
@@ -275,6 +275,41 @@ proof all_E[f. f zero = f zero, fun x : N. zero](tf) qed
    if K.entry_ok (K.Fin 2) (K.Fin 1) tbl K.conv_prelude ro d then
      (incr failures; print_endline "ÉCHEC noyau : variable propre acceptée")
    else print_endline "ok   noyau : variable propre refusée");
+  (* règles dérivées à prémisses locales (I1′) *)
+  (let ind = "rule induction (P : [N] -> O) (t : N) :\n  |- P(zero) ; [n : N] P(n) |- P(succ(n)) ==> P(t)\n" in
+   let ind_all = "rule ind_all (P : [N] -> O) :\n  base : |- P(zero) ;\n  step : [n : N] P(n) |- P(succ(n))\n  ==> forall n : N, P(n)\nproof\n  all_I{N}[n. P(n)](\\n. induction[k. P(k), n](base, \\k ih. step[k](ih)))\nqed\n" in
+   expect_ok "règle dérivée à prémisses locales" [arith; ha ind; formal (ind_all ^
+     "theorem t : forall n : N, n = n\nproof ind_all[k. k = k](eq_refl, \\k ih. eq_refl) qed\n")]
+     (fun p -> match Hashtbl.find p.Project.infos "F" with
+        | Project.IFormal f -> List.length f.Project.fi_own_thms = 2
+        | _ -> false);
+   expect_error "prémisse locale mal utilisée" [arith; ha ind; formal
+     "rule bad (P : [N] -> O) :\n  base : |- P(zero) ==> P(succ(zero))\nproof base qed\n"]
+     "non convertibles";
+   expect_error "prémisse locale : pas de sorte" [arith; ha ind; formal
+     "rule bad (P : [N] -> O) :\n  base : |- P(zero) ==> P(zero)\nproof base{N} qed\n"]
+     "pas de paramètre de sorte";
+   expect_error "règle non prouvée dans un formal" [arith; ha ind; formal
+     "rule bad (P : [N] -> O) : |- P(zero) ==> P(zero)\n"]
+     "règle non prouvée";
+   expect_error "règle prouvée dans une théorie" [arith; ha (ind ^
+     "rule bad (P : [N] -> O) : base : |- P(zero) ==> P(zero)\nproof base qed\n")]
+     "règle prouvée dans une théorie");
+  (* le noyau seul : une prémisse locale ne prouve que sa propre conclusion *)
+  (let tbl = List.map (fun (n, sp) -> { K.sd_name = n; sd_arity = 0; sd_guards = []; sd_spec = sp })
+       [("zero", K.SSpec ([], K.SB "N")); ("succ", K.SSpec ([K.SSpec ([], K.SB "N")], K.SB "N"))] in
+   let zero = K.Rsym (K.TConst ("zero", []), K.Rnil) in
+   let succ a = K.Rsym (K.TConst ("succ", []), K.Rcons (a, K.Rnil)) in
+   let pp a = K.Rvar (0, K.Rcons (a, K.Rnil)) in
+   let d concl = { K.dt_name = "loc"; dt_arity = 0; dt_guards = [];
+                   dt_ctx = [K.SSpec ([K.SSpec ([], K.SB "N")], K.SOO)];
+                   dt_hyps = []; dt_lprems = [("base", { K.tp_ext = []; tp_hyps = []; tp_goal = pp zero })];
+                   dt_concl = concl; dt_proof = K.Prule (("base", []), K.Rnil, K.Pnil) } in
+   let rt = K.intuitionistic_prelude in
+   let ro = K.rules_of (K.Fin 2) (K.Fin 1) tbl K.conv_prelude rt [] in
+   let ok c = K.entry_ok (K.Fin 2) (K.Fin 1) tbl K.conv_prelude ro (d c) in
+   if ok (pp zero) && not (ok (pp (succ zero))) then print_endline "ok   noyau : prémisse locale"
+   else (incr failures; print_endline "ÉCHEC noyau : prémisse locale"));
   (* génération Rocq (phase 7) : les fichiers versionnés du corpus sont à jour *)
   (match Project.load ["../corpus"] with
    | p ->

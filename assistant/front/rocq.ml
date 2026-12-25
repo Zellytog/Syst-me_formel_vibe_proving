@@ -178,7 +178,9 @@ let dtemplate (d : K.dtemplate) =
   Record [ ("dt_name", str d.K.dt_name); ("dt_arity", nat d.K.dt_arity);
            ("dt_guards", List (List.map guard d.K.dt_guards));
            ("dt_ctx", List (List.map sspec d.K.dt_ctx));
-           ("dt_hyps", List (List.map rtm d.K.dt_hyps)); ("dt_concl", rtm d.K.dt_concl);
+           ("dt_hyps", List (List.map rtm d.K.dt_hyps));
+           ("dt_lprems", List (List.map (fun (x, p) -> App ("pair", [ str x; tpremise p ])) d.K.dt_lprems));
+           ("dt_concl", rtm d.K.dt_concl);
            ("dt_proof", proof d.K.dt_proof) ]
 
 let bound = function K.Fin n -> "fin " ^ string_of_int n | K.Omega -> "omega"
@@ -310,6 +312,9 @@ let stmt_string (t : Elab.thm) =
         List.nth t.Elab.th_hypnames i ^ " : " ^ Pp.term h) hyps) ^ " |- " in
   let mv = match t.Elab.th_mvsurf with [] -> "" | b -> " " ^ Pp.binders b in
   let ps = match t.Elab.th_pnames with [] -> "" | l -> "{" ^ String.concat ", " l ^ "}" in
+  let hs = match t.Elab.th_lprems with
+    | [] -> hs
+    | l -> String.concat " ; " (List.map fst l) ^ " ==> " in
   Printf.sprintf "%s%s%s : %s%s%s" t.Elab.th_name ps mv ctx hs (Pp.term concl)
 
 (* Les commentaires ne doivent pas contenir de fin de commentaire. *)
@@ -341,7 +346,8 @@ let gen_formal (f : formal_info) used =
   List.iter (fun (t : Elab.thm) ->
       let y = t.Elab.th_name in
       let r = List.assoc y f.fi_proofs in
-      comment b (safe (Printf.sprintf "théorème %s\n    ordre minimal %s ; preuve de %d nœud(s)%s"
+      comment b (safe (Printf.sprintf "%s %s\n    ordre minimal %s ; preuve de %d nœud(s)%s"
+                         (if t.Elab.th_lprems = [] then "théorème" else "règle dérivée (prémisses locales)")
                          (stmt_string t) (Sorts.show_order (K.Fin (fst r.pf_order), K.Fin (snd r.pf_order)))
                          r.pf_size
                          (if r.pf_checked then "" else " ; paramétré par des sortes : revérifié à chaque instance")));
@@ -367,6 +373,9 @@ let gen_formal (f : formal_info) used =
   List.iteri (fun i (y, e) ->
       if List.mem y own then
         match e with
+        | K.Dchecked d when d.K.dt_lprems <> [] ->
+            (* règle dérivée : admissible (chkL_admissible), pas un énoncé tprovable *)
+            ignore d
         | K.Dchecked _ ->
             let k = ne - 1 - i in
             let t = List.find (fun (t : Elab.thm) -> t.Elab.th_name = y) f.fi_own_thms in
@@ -378,7 +387,7 @@ let gen_formal (f : formal_info) used =
             let pre = Printf.sprintf "Theorem %s :\n  " (thm_ident y) in
             Buffer.add_string b
               (Printf.sprintf
-                 "%s%s.\nProof. exact (Kernel.valid_provable %s %s__derived %d %s %s__valid Logic.eq_refl). Qed.\n\n"
+                 "%s%s.\nProof. exact (Kernel.valid_provable %s %s__derived %d %s %s__valid Logic.eq_refl Logic.eq_refl). Qed.\n\n"
                  pre (render 2 stmt) args x k id x)
         | K.Dlazy _ -> ())
     f.fi_dentries;

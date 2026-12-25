@@ -91,8 +91,10 @@ decl:
   | AXIOM n = ident ps = params mv = binders COLON f = term gs = guards
     { DAxiom { name = n; params = ps; mvars = mv; stmt = f; guards = gs } }
   | RULE n = ident ps = params mv = binders COLON
-      prs = separated_list(SEMI, premise) LONGARROW c = term gs = guards
-    { DRule { name = n; params = ps; mvars = mv; prems = prs; concl = c; guards = gs } }
+      prs = separated_list(SEMI, npremise) LONGARROW c = term gs = guards
+      pr = option(delimited(PROOF, proof, QED))
+    { DRule { name = n; params = ps; mvars = mv; prems = List.map snd prs;
+              pnames = List.map fst prs; concl = c; guards = gs; rproof = pr } }
   (* theory et formal *)
   | DEF n = ident ps = params a = binders COLON t = ty DEFEQ b = term gs = guards
     { DDef ({ name = n; params = ps; args = a; ty = t; body = b; guards = gs } : def_r) }
@@ -100,7 +102,7 @@ decl:
   | THEOREM n = ident ps = params mv = binders COLON st = statement gs = guards
       PROOF p = proof QED
     { let (ctx, hs, c) = st in
-      DTheorem ({ name = n; params = ps; mvars = mv; ctx; hyps = hs; concl = c;
+      DTheorem ({ name = n; params = ps; mvars = mv; ctx; hyps = hs; lprems = []; concl = c;
                   proof = p; guards = gs } : theorem_r) }
 
 (* paramètres de sorte : {s, t} *)
@@ -137,6 +139,11 @@ bound:
     { match x with
       | "omega" | "ω" -> BOmega
       | _ -> err $startpos "borne attendue (entier ou omega), « %s » trouvé" x }
+
+(* prémisse éventuellement nommée : p : [x : τ, …] h₁, …, hₖ |- but *)
+npremise:
+  | x = ident COLON p = premise { (Some x, p) }
+  | p = premise { (None, p) }
 
 (* prémisse de règle : [x : τ, …] h₁, …, hₖ |- but *)
 premise:

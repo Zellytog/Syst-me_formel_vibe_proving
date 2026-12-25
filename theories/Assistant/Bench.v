@@ -67,7 +67,7 @@ Fixpoint cname_of (j : nat) : string :=
 (** cⱼ (a b : N) : a = b ⊢ a = b. *)
 Definition chain_rule (j : nat) : dtemplate :=
   {| dt_name := cname_of j; dt_arity := 0; dt_guards := []; dt_ctx := NN;
-     dt_hyps := [teq N (v 0) (v 1)]; dt_concl := teq N (v 0) (v 1);
+     dt_hyps := [teq N (v 0) (v 1)]; dt_concl := teq N (v 0) (v 1); dt_lprems := [];
      dt_proof :=
        match j with
        | 0 => pax 0

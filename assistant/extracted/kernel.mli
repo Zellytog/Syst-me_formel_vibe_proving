@@ -180,6 +180,8 @@ val vcat :
   'a1 ctx -> 'a1 ctx -> 'a1 ctx -> ('a1, 'a2) args -> ('a1, 'a2) args ->
   ('a1, 'a2) args
 
+val vid : 'a1 ctx -> ('a1, 'a2) vec
+
 val vsubst :
   'a1 ctx -> 'a1 -> ('a1, 'a2) tm -> 'a1 ctx -> ('a1, 'a2) vec -> ('a1, 'a2)
   tm
@@ -228,8 +230,6 @@ type ('rSym, 'cert, 'rName) rproof =
 and ('rSym, 'cert, 'rName) rproofs =
 | Pnil
 | Pcons of ('rSym, 'cert, 'rName) rproof * ('rSym, 'cert, 'rName) rproofs
-
-val thm_rrule : 'a1 spec list -> 'a2 rtm list -> 'a2 rtm -> ('a1, 'a2) rrule
 
 val rtm_eqb : ('a1 -> 'a1 -> bool) -> 'a1 rtm -> 'a1 rtm -> bool
 
@@ -559,9 +559,17 @@ val intuitionistic_prelude : rtable
 
 val classical_prelude : rtable
 
+val chkL :
+  ('a1 -> 'a1 -> bool) -> ('a3 -> 'a1 spec) -> ('a3 -> 'a2) -> ('a3 -> 'a3 ->
+  bool) -> ('a1 spec -> 'a2 -> 'a3) -> 'a1 -> ('a1 ctx -> 'a4 -> ('a1, 'a2)
+  form -> ('a1, 'a2) form -> bool) -> ('a5 -> ('a1, 'a3) rrule option) -> 'a1
+  ctx -> ('a1, 'a2) premise list -> ('a5 -> int option) -> 'a1 ctx -> ('a1,
+  'a2) vec -> ('a1, 'a2) form list -> ('a1, 'a2) form -> ('a3, 'a4, 'a5)
+  rproof -> bool
+
 type dtemplate = { dt_name : string; dt_arity : int; dt_guards : guard list;
                    dt_ctx : sspec list; dt_hyps : tsym rtm list;
-                   dt_concl : tsym rtm;
+                   dt_lprems : (string * tpremise) list; dt_concl : tsym rtm;
                    dt_proof : (tsym, (tsym, tname) ccert, tname) rproof }
 
 type dentry =
@@ -588,8 +596,22 @@ val check_with :
   rname) rproof -> bool
 
 val derived_parts :
-  bound -> bound -> table -> dtemplate -> bty list -> (((string srt
-  ctx * rSym rtm list) * rSym rtm) * (rSym, kcert, rname) rproof) option
+  bound -> bound -> table -> dtemplate -> bty list -> ((((string srt
+  ctx * rSym rtm list) * (string srt, rSym) rpremise list) * rSym
+  rtm) * (rSym, kcert, rname) rproof) option
+
+val find_index : string -> string list -> int option
+
+val loc_of : string list -> rname -> int option
+
+val loc_rrule :
+  bound -> bound -> table -> string srt ctx -> rSym rtm list -> (string srt,
+  rSym) rpremise list -> rSym rtm -> (string srt, rSym) rrule
+
+val check_loc :
+  bound -> bound -> table -> ctable -> (rname -> (string srt, rSym) rrule
+  option) -> string list -> string srt ctx -> rSym rtm list -> (string srt,
+  rSym) rpremise list -> rSym rtm -> (rSym, kcert, rname) rproof -> bool
 
 val derived_inst :
   bound -> bound -> table -> ctable -> (rname -> (string srt, rSym) rrule

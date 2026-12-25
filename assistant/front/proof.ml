@@ -497,6 +497,9 @@ type rinfo = {
   r_prems : (K.sspec list * K.tsym K.rtm list * K.tsym K.rtm) list;
   r_concl : K.tsym K.rtm;
   r_mnames : string list;            (* noms des métavariables, si connus *)
+  r_loc : (sty array * int) option;
+  (* prémisse locale d'une règle dérivée : les sortes du théorème, et la
+     longueur de son contexte Θ (les variables de Θ restent fixes) *)
 }
 
 let rinfo_of_template (r : K.rtemplate) =
@@ -513,12 +516,22 @@ let rinfo_of_template (r : K.rtemplate) =
         | "ex_E" -> [ "P"; "C" ]
         | "eq_refl" -> [ "t" ]
         | "eq_subst" -> [ "P"; "t1"; "t2" ]
-        | _ -> []) }
+        | _ -> []);
+    r_loc = None }
 
 let rinfo_of_thm (t : thm) =
   { r_name = t.th_name; r_arity = List.length t.th_pnames; r_guards = t.th_guards;
-    r_ctx = t.th_ctx; r_prems = List.map (fun h -> ([], [], h)) t.th_hyps;
-    r_concl = t.th_concl; r_mnames = t.th_ctxnames }
+    r_ctx = t.th_ctx;
+    r_prems = List.map (fun h -> ([], [], h)) t.th_hyps
+              @ List.map (fun (_, p) -> (p.K.tp_ext, p.K.tp_hyps, p.K.tp_goal)) t.th_lprems;
+    r_concl = t.th_concl; r_mnames = t.th_ctxnames; r_loc = None }
+
+(* Une prémisse locale vue comme une règle : ses variables propres sont les
+   instances, ses hypothèses les prémisses, Θ reste fixe. *)
+let rinfo_of_local ps ntheta (x, (p : K.tpremise)) =
+  { r_name = x; r_arity = 0; r_guards = []; r_ctx = p.K.tp_ext;
+    r_prems = List.map (fun h -> ([], [], h)) p.K.tp_hyps;
+    r_concl = p.K.tp_goal; r_mnames = []; r_loc = Some (ps, ntheta) }
 
 (* ---------- Élaboration des preuves ---------- *)
 
@@ -528,7 +541,14 @@ type genv = {
   g_rules : (string, rinfo) Hashtbl.t;
   g_cv : cenv;
   g_pnames : string list;
+  g_locals : (string, rinfo) Hashtbl.t;
+  g_theta : spc list;                  (* Θ, pour les prémisses locales *)
 }
+
+let find_rule g x =
+  match Hashtbl.find_opt g.g_locals x with
+  | Some r -> Some r
+  | None -> Hashtbl.find_opt g.g_rules x
 
 type pctx = {
   vars : (string * spc) list;          (* la position est l'indice *)
@@ -571,6 +591,10 @@ let find_hyp pc x =
 
 (* La règle instanciée : sortes, spécifications des métavariables. *)
 let rule_sorts g loc (r : rinfo) tys =
+  match r.r_loc, tys with
+  | Some _, Some _ -> Loc.error loc "« %s » est une prémisse locale : pas de paramètre de sorte" r.r_name
+  | Some (ps, _), None -> ps
+  | None, tys ->
   match tys with
   | Some ts ->
       if List.length ts <> r.r_arity then
@@ -610,8 +634,18 @@ let inst_vector g pc loc (r : rinfo) ctxs insts =
     (List.combine ctxs insts)
 
 (* Conclusion et prémisses instanciées (dans le contexte de la preuve). *)
-let instantiate g (r : rinfo) ps ctxs v =
-  let env = vec_env v in
+let instantiate g len (r : rinfo) ps ctxs v =
+  let env = match r.r_loc with
+    | None -> vec_env v
+    | Some (_, nth) ->
+        (* contexte de la prémisse : ext puis Θ ; ici : len variables dont Θ en dernier *)
+        let arr = Array.of_list v in
+        let n = Array.length arr in
+        fun i -> if i < n then Tm arr.(i) else Ren (i - n + (len - nth)) in
+  let ctxs_full = match r.r_loc with
+    | None -> ctxs
+    | Some (_, _) -> ctxs @ g.g_theta in
+  let ctxs = ctxs_full in
   let concl = sub env (of_k g.g_env ctxs ps r.r_concl) in
   let prems = List.map (fun (ext, hyps, goal) ->
       let ext = List.map (spc_of_sspec ps) ext in
@@ -658,7 +692,7 @@ let rec prove g pc (goal : tm) (p : proof) : kproof =
       if find_hyp pc x <> None then
         Loc.error loc "« %s » est une hypothèse : pas d'instances ni de sous-preuves" x;
       let r =
-        match Hashtbl.find_opt g.g_rules x with
+        match find_rule g x with
         | Some r -> r
         | None -> Loc.error loc "règle, théorème ou hypothèse inconnu « %s »" x in
       let ps = rule_sorts g loc r tys in
@@ -671,7 +705,7 @@ let rec prove g pc (goal : tm) (p : proof) : kproof =
         Loc.error loc "« %s » attend %d sous-preuve(s), %d donnée(s)" x np (List.length brs);
       let mv = inst_vector g pc loc r ctxs insts in
       let v = List.map snd mv in
-      let (concl, prems) = instantiate g r ps ctxs v in
+      let (concl, prems) = instantiate g (List.length pc.vars) r ps ctxs v in
       let pp = ref [] in
       let unknowns () = List.exists (fun (id, _) ->
           match id with Some id -> (Hashtbl.find metas id).msol = None | None -> false) mv in
@@ -732,7 +766,7 @@ let rec prove g pc (goal : tm) (p : proof) : kproof =
           List.iter (fun (_, h) -> scan g loc (specs pc') h) ehyps;
           prove g pc' (ztm pg) b.bproof) prems brs in
       let kps = List.fold_right (fun q acc -> K.Pcons (q, acc)) subs K.Pnil in
-      let rn = (x, List.map (to_sexp loc) (Array.to_list ps)) in
+      let rn = (x, if r.r_loc <> None then [] else List.map (to_sexp loc) (Array.to_list ps)) in
       let pr = K.Prule (rn, kv, kps) in
       if not conv_needed && tm_eq concl goal then pr
       else
@@ -744,7 +778,7 @@ and synth g pc (p : proof) : tm option =
   match p.p with
   | PName (x, None, None, None) when find_hyp pc x <> None -> Some (snd (Option.get (find_hyp pc x)))
   | PName (x, tys, insts, _) ->
-      (match Hashtbl.find_opt g.g_rules x with
+      (match find_rule g x with
        | None -> None
        | Some r ->
            let all_given = match insts with
@@ -755,7 +789,7 @@ and synth g pc (p : proof) : tm option =
              let ps = rule_sorts g p.ploc r tys in
              let ctxs = List.map (spc_of_sspec ps) r.r_ctx in
              let mv = inst_vector g pc p.ploc r ctxs insts in
-             let (concl, _) = instantiate g r ps ctxs (List.map snd mv) in
+             let (concl, _) = instantiate g (List.length pc.vars) r ps ctxs (List.map snd mv) in
              Some (ztm concl)
            end)
   | PConv _ -> None
@@ -769,9 +803,13 @@ type result = {
 
 let prove_theorem env rules cv (t : thm) : result =
   let st = new_st env t.th_pnames in
-  let g = { g_env = env; g_st = st; g_rules = rules; g_cv = cv; g_pnames = t.th_pnames } in
   let ps = Array.init (List.length t.th_pnames) (fun i -> Par i) in
   let ctx = List.map (spc_of_sspec ps) t.th_ctx in
+  let locals = Hashtbl.create 8 in
+  List.iter (fun lp ->
+      Hashtbl.replace locals (fst lp) (rinfo_of_local ps (List.length ctx) lp)) t.th_lprems;
+  let g = { g_env = env; g_st = st; g_rules = rules; g_cv = cv; g_pnames = t.th_pnames;
+            g_locals = locals; g_theta = ctx } in
   let vars = List.combine t.th_ctxnames ctx in
   let hyps = List.map2 (fun n h -> (Some n, of_k env ctx ps h)) t.th_hypnames t.th_hyps in
   let goal = of_k env ctx ps t.th_concl in

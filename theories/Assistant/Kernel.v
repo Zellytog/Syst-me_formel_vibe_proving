@@ -32,13 +32,13 @@
 
 From Stdlib Require Import List String Bool.
 Import ListNotations.
-From SF.Syntax Require Import Spec Terms.
+From SF.Syntax Require Import Spec Terms Vectors.
 From SF.Calculus Require Import System.
 From SF.Logic Require Import Judgment.
 From SF.Extensions Require Import RuleExt.
 From SF.Functional Require Import Graded.
 From SF.Free Require Import Free.
-From SF.Checker Require Import Raw Check Conv.
+From SF.Checker Require Import Raw Check Conv Local.
 From SF.Assistant Require Import TableSig.
 
 (** Preuves gabarits : symboles [tsym], noms de règles et de conversions
@@ -54,6 +54,9 @@ Record dtemplate : Type := {
   dt_guards : list guard;
   dt_ctx : list sspec;          (* métavariables et variables du théorème *)
   dt_hyps : list (rtm tsym);    (* hypothèses : les prémisses de la règle *)
+  dt_lprems : list (string * tpremise);
+                                (* prémisses locales nommées, qui peuvent
+                                   étendre le contexte *)
   dt_concl : rtm tsym;
   dt_proof : tproof
 }.
@@ -159,23 +162,56 @@ Proof.
 Qed.
 
 (** Les données d'une instance de règle dérivée aux sortes [ps] : son
-    contexte, ses hypothèses, sa conclusion et sa preuve instanciés. *)
+    contexte, ses hypothèses, ses prémisses locales, sa conclusion et sa
+    preuve instanciés. *)
 Definition derived_parts (d : dtemplate) (ps : list bty) :
-  option (ctx srt * list (rtm RSym) * rtm RSym * rproof) :=
+  option (ctx srt * list (rtm RSym) * list (rpremise srt RSym) * rtm RSym * rproof) :=
   if Nat.eqb (List.length ps) (dt_arity d) && forallb (guard_ok n p ps) (dt_guards d) then
     match inst_specs n p ps (dt_ctx d), inst_rtms n p hO tbl ps (dt_hyps d),
+          inst_prems n p hO tbl ps (map snd (dt_lprems d)),
           inst_rtm n p hO tbl ps (dt_concl d), inst_proof ps (dt_proof d) with
-    | Some Γ, Some H, Some G, Some π => Some (Γ, H, G, π)
-    | _, _, _, _ => None
+    | Some Γ, Some H, Some L, Some G, Some π => Some (Γ, H, L, G, π)
+    | _, _, _, _, _ => None
     end
   else None.
+
+(** Les noms des prémisses locales. *)
+Fixpoint find_index (nm : string) (l : list string) : option nat :=
+  match l with
+  | [] => None
+  | x :: l' => if String.eqb nm x then Some 0
+               else match find_index nm l' with Some k => Some (S k) | None => None end
+  end.
+
+Definition loc_of (names : list string) (x : rname) : option nat :=
+  match snd x with [] => find_index (fst x) names | _ => None end.
+
+(** La règle brute d'un théorème à prémisses locales. *)
+Definition loc_rrule (Γ : ctx srt) (H : list (rtm RSym)) (L : list (rpremise srt RSym)) (G : rtm RSym) :
+  rrule :=
+  {| rr_ctx := Γ;
+     rr_prems := map (fun h => {| rp_ext := []; rp_hyps := []; rp_goal := h |}) H ++ L;
+     rr_concl := G |}.
+
+Local Notation elab_prems := (elab_prems Sym (sdec n p) RSym (rspec n p hO tbl) (rsym_of n p hO tbl) PO).
+
+(** Vérification de la preuve d'un théorème à prémisses locales. *)
+Definition check_loc (ro : rname -> option rrule) (names : list string) (Γ : ctx srt)
+  (H : list (rtm RSym)) (L : list (rpremise srt RSym)) (G : rtm RSym) (π : rproof) : bool :=
+  match elab_forms Γ H, elab_prems Γ L, elab_form Γ G with
+  | Some H', Some L', Some G' =>
+      chkL Sym (sdec n p) RSym (rspec n p hO tbl) (rsym_of n p hO tbl) (rsym_eq_dec n p hO tbl)
+        (renc n p hO tbl) PO kcert kcert_check rname ro Γ L' (loc_of names) Γ (vid Γ) H' G' π
+  | _, _, _ => false
+  end.
 
 (** Instance d'une règle dérivée aux sortes [ps] : la règle du théorème,
     si sa preuve instanciée est acceptée avec les règles [ro]. *)
 Definition derived_inst (ro : rname -> option rrule) (d : dtemplate) (ps : list bty) :
   option rrule :=
   match derived_parts d ps with
-  | Some (Γ, H, G, π) => if check_with ro Γ H G π then Some (thm_rrule Γ H G) else None
+  | Some (Γ, H, L, G, π) =>
+      if check_loc ro (map fst (dt_lprems d)) Γ H L G π then Some (loc_rrule Γ H L G) else None
   | None => None
   end.
 
@@ -184,7 +220,7 @@ Definition derived_inst (ro : rname -> option rrule) (d : dtemplate) (ps : list 
 Definition checked_inst (d : dtemplate) (ps : list bty) : option rrule :=
   match ps with
   | [] => match derived_parts d [] with
-          | Some (Γ, H, G, _) => Some (thm_rrule Γ H G)
+          | Some (Γ, H, L, G, _) => Some (loc_rrule Γ H L G)
           | None => None
           end
   | _ => None
@@ -231,17 +267,33 @@ Proof.
   intros H. apply andb_prop in H as [H1 H2]. auto.
 Qed.
 
+Lemma elab_prems_app Θ (l l' : list (rpremise srt RSym)) L L' :
+  elab_prems Θ l = Some L -> elab_prems Θ l' = Some L' -> elab_prems Θ (l ++ l') = Some (L ++ L').
+Proof.
+  revert L; induction l as [|q l IH]; intros L E E'; cbn [app elab_prems] in *.
+  - injection E as <-. exact E'.
+  - destruct (Check.elab_prem _ _ _ _ _ _ Θ q) as [q'|]; [|discriminate].
+    destruct (elab_prems Θ l) as [L0|]; [|discriminate].
+    injection E as <-. rewrite (IH L0 eq_refl E'). reflexivity.
+Qed.
+
 (** Une instance dont la preuve est acceptée donne une règle admissible. *)
-Lemma parts_admissible ro d ps Γ0 H G π dr :
-  derived_parts d ps = Some (Γ0, H, G, π) -> check_with ro Γ0 H G π = true ->
-  elab_rule Sym (sdec n p) RSym (rspec n p hO tbl) (rsym_of n p hO tbl) PO (thm_rrule Γ0 H G) = Some dr ->
+Lemma parts_admissible ro names Γ0 H L G π dr :
+  check_loc ro names Γ0 H L G π = true ->
+  elab_rule Sym (sdec n p) RSym (rspec n p hO tbl) (rsym_of n p hO tbl) PO (loc_rrule Γ0 H L G) = Some dr ->
   admissible PO KC (Fam ro) dr.
 Proof.
-  intros _ Ec Er.
-  apply check_with_sound in Ec as [H' [G' [EH [EG D]]]].
-  rewrite (elab_rule_thm Sym (sdec n p) RSym (rspec n p hO tbl) (rsym_of n p hO tbl) PO
-             Γ0 H G H' G' EH EG) in Er.
-  injection Er as <-. apply thm_rule_admissible, D.
+  unfold check_loc. intros Ec Er.
+  destruct (elab_forms Γ0 H) as [H'|] eqn:EH; [|discriminate].
+  destruct (elab_prems Γ0 L) as [L'|] eqn:EL; [|discriminate].
+  destruct (elab_form Γ0 G) as [G'|] eqn:EG; [|discriminate].
+  unfold loc_rrule, elab_rule in Er; cbn [rr_ctx rr_prems rr_concl] in Er.
+  rewrite (elab_prems_app _ _ _ _ _ (elab_prems_thm Sym (sdec n p) RSym (rspec n p hO tbl) (rsym_of n p hO tbl) PO
+                                       Γ0 H H' EH) EL), EG in Er.
+  injection Er as <-.
+  exact (chkL_admissible Sym (sdec n p) RSym (rspec n p hO tbl) (rsym_of n p hO tbl) (rsym_eq_dec n p hO tbl)
+           (renc n p hO tbl) (renc_spec n p hO tbl) (renc_sym n p hO tbl) KC PO kcert kcert_check kcert_sound
+           rname ro Γ0 L' (loc_of names) H' G' π Ec).
 Qed.
 
 (** Une règle dérivée acceptée est admissible : on l'élimine. *)
@@ -253,14 +305,14 @@ Proof.
   cbn [rules_of] in Ex. destruct (String.eqb (fst x) (dt_name (dentry_t e))).
   - destruct e as [d|d].
     + unfold derived_inst in Ex.
-      destruct (derived_parts d (snd x)) as [[[[Γ0 H] G] π]|] eqn:Ep; [|discriminate].
-      destruct (check_with (rules_of ds) Γ0 H G π) eqn:Ec; [|discriminate].
-      injection Ex as <-. exact (parts_admissible _ _ _ _ _ _ _ _ Ep Ec Er).
+      destruct (derived_parts d (snd x)) as [[[[[Γ0 H] L] G] π]|] eqn:Ep; [|discriminate].
+      destruct (check_loc (rules_of ds) (map fst (dt_lprems d)) Γ0 H L G π) eqn:Ec; [|discriminate].
+      injection Ex as <-. exact (parts_admissible _ _ _ _ _ _ _ _ Ec Er).
     + destruct Hv as [Hok _]. unfold entry_ok, derived_inst in Hok.
       unfold checked_inst in Ex. destruct (snd x) as [|? ?]; [|discriminate].
-      destruct (derived_parts d []) as [[[[Γ0 H] G] π]|] eqn:Ep; [|discriminate].
-      destruct (check_with (rules_of ds) Γ0 H G π) eqn:Ec; [|discriminate].
-      injection Ex as <-. exact (parts_admissible _ _ _ _ _ _ _ _ Ep Ec Er).
+      destruct (derived_parts d []) as [[[[[Γ0 H] L] G] π]|] eqn:Ep; [|discriminate].
+      destruct (check_loc (rules_of ds) (map fst (dt_lprems d)) Γ0 H L G π) eqn:Ec; [|discriminate].
+      injection Ex as <-. exact (parts_admissible _ _ _ _ _ _ _ _ Ec Er).
   - exact (admissible_rule PO KC (Fam (rules_of ds))
              (exist _ dr (ex_intro _ x (ex_intro _ r (conj Ex Er))))).
 Qed.
@@ -314,31 +366,48 @@ Qed.
 Definition tprovable (G : list sspec) (Ξ : list (rtm tsym)) (φ : rtm tsym) : Prop :=
   match inst_specs n p [] G with Some Γ => kprovable Γ Ξ φ | None => False end.
 
-Lemma entry_provable d ds : valid (dchecked d :: ds) ->
+(** Sans prémisse locale, la preuve acceptée est une dérivation. *)
+Lemma check_loc_nil ro names Γ H G π :
+  check_loc ro names Γ H [] G π = true ->
+  exists H' G', elab_forms Γ H = Some H' /\ elab_form Γ G = Some G' /\ deriv KC PO (Fam ro) Γ H' G'.
+Proof.
+  unfold check_loc. destruct (elab_forms Γ H) as [H'|]; [|discriminate].
+  cbn [elab_prems]. destruct (elab_form Γ G) as [G'|]; [|discriminate].
+  intros Ec. exists H', G'. split; [reflexivity|split; [reflexivity|]].
+  pose proof (proj1 (chkL_sound_mut Sym (sdec n p) RSym (rspec n p hO tbl) (rsym_of n p hO tbl)
+                      (rsym_eq_dec n p hO tbl) (renc n p hO tbl) (renc_spec n p hO tbl) (renc_sym n p hO tbl)
+                      KC PO kcert kcert_check kcert_sound rname ro Γ [] (loc_of names)) _ _ _ _ _ Ec Γ (vid Γ) H')
+    as D.
+  rewrite vsubst_vid in D. apply D.
+  - intros ψ Hψ. rewrite vsubst_vid. apply d_ax, Hψ.
+  - intros [|k] q Hk; discriminate.
+Qed.
+
+Lemma entry_provable d ds : dt_lprems d = [] -> valid (dchecked d :: ds) ->
   tprovable (dt_ctx d) (dt_hyps d) (dt_concl d).
 Proof.
-  intros Hv. pose proof (valid_tail _ _ Hv) as Hv'.
+  intros Hl Hv. pose proof (valid_tail _ _ Hv) as Hv'.
   destruct Hv as [Hok _]. unfold entry_ok, derived_inst in Hok.
-  destruct (derived_parts d []) as [[[[Γ0 H] G] π]|] eqn:Ep; [|discriminate].
-  destruct (check_with (rules_of ds) Γ0 H G π) eqn:Ec; [|discriminate].
-  revert Ep. unfold derived_parts, tprovable, kprovable.
+  destruct (derived_parts d []) as [[[[[Γ0 H] L] G] π]|] eqn:Ep; [|discriminate].
+  destruct (check_loc (rules_of ds) (map fst (dt_lprems d)) Γ0 H L G π) eqn:Ec; [|discriminate].
+  revert Ep. unfold derived_parts, tprovable, kprovable. rewrite Hl. cbn [map inst_prems].
   destruct (Nat.eqb (List.length (@nil bty)) (dt_arity d) && forallb (guard_ok n p []) (dt_guards d));
     [|discriminate].
   destruct (inst_specs n p [] (dt_ctx d)) as [Γ|]; [|discriminate].
   destruct (inst_rtms n p hO tbl [] (dt_hyps d)) as [Hr|]; [|discriminate].
   destruct (inst_rtm n p hO tbl [] (dt_concl d)) as [Gr|]; [|discriminate].
   destruct (inst_proof [] (dt_proof d)); [|discriminate].
-  intros Ep. injection Ep as <- <- <- <-.
-  apply check_with_sound in Ec as [Ξ' [φ' [E1 [E2 D]]]].
+  intros Ep. injection Ep as <- <- <- <- <-.
+  apply check_loc_nil in Ec as [Ξ' [φ' [E1 [E2 D]]]].
   rewrite E1, E2. exact (fam_base ds _ _ _ Hv' D).
 Qed.
 
-Lemma valid_provable ds k d : valid ds -> nth_error ds k = Some (dchecked d) ->
+Lemma valid_provable ds k d : valid ds -> nth_error ds k = Some (dchecked d) -> dt_lprems d = [] ->
   tprovable (dt_ctx d) (dt_hyps d) (dt_concl d).
 Proof.
-  revert k; induction ds as [|e ds IH]; intros [|k] Hv E; cbn in E; try discriminate.
-  - injection E as ->. exact (entry_provable d ds Hv).
-  - exact (IH k (valid_tail e ds Hv) E).
+  revert k; induction ds as [|e ds IH]; intros [|k] Hv E Hl; cbn in E; try discriminate.
+  - injection E as ->. exact (entry_provable d ds Hl Hv).
+  - exact (IH k (valid_tail e ds Hv) E Hl).
 Qed.
 
 (** ** Contrôles pour le front-end

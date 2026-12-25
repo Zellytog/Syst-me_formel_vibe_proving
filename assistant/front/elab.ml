@@ -376,6 +376,7 @@ type thm = {
   th_ctxnames : string list;
   th_hyps : K.tsym K.rtm list;
   th_hypnames : string list;
+  th_lprems : (string * K.tpremise) list;   (* prémisses locales (règle dérivée) *)
   th_concl : K.tsym K.rtm;
   th_proof : proof;
   th_order : int * int;           (* ordre minimal de l'énoncé *)
@@ -386,7 +387,7 @@ type thm = {
 
 let default_hyp_name i = if i = 0 then "h" else "h" ^ string_of_int (i + 1)
 
-let elab_theorem env origin ~name ~params ~mvars ~ctxv ~hyps ~concl ~proof ~guards =
+let elab_theorem ?(lprems = []) env origin ~name ~params ~mvars ~ctxv ~hyps ~concl ~proof ~guards =
   check_params params;
   let st = new_st env (params_names params) in
   let ctx = binders_ctx st mvars in
@@ -394,11 +395,25 @@ let elab_theorem env origin ~name ~params ~mvars ~ctxv ~hyps ~concl ~proof ~guar
   (* les métavariables d'abord (indices 0, 1, …), puis le contexte *)
   let ctx = ctx @ cv in
   let hs = List.map (fun (_, h) -> (h, form st ctx h)) hyps in
+  let lps = List.map (fun (x, (p : premise)) ->
+      let ext = List.map (fun ((l, x), t) -> let s = elab_ty st t in use st l s; (x, iota s)) p.pext in
+      let ctx' = ext @ ctx in
+      let hs = List.map (fun h -> (h, form st ctx' h)) p.phyps in
+      let g = form st ctx' p.pgoal in
+      (x, ext, hs, (p.pgoal, g))) lprems in
   let c = form st ctx concl in
   let ord = finish st in
   let gs = List.map (elab_guard st) guards in
   let l = fst name in
   add_unique env.rules "règle" name (origin, l);
+  let lps = List.map (fun (x, ext, hs, (gt, g)) ->
+      (x, { K.tp_ext = sspecs l ext;
+            tp_hyps = List.map (fun (h, i) -> to_rtm h.loc i) hs;
+            tp_goal = to_rtm gt.loc g })) lps in
+  let rec dupl = function
+    | [] -> ()
+    | x :: r -> if List.mem x r then Loc.error l "prémisse « %s » nommée deux fois" x; dupl r in
+  dupl (List.map fst lps);
   let hnames = List.mapi (fun i (n, _) -> match n with Some (_, x) -> x | None -> default_hyp_name i) hyps in
   let rec dup = function
     | [] -> ()
@@ -407,7 +422,7 @@ let elab_theorem env origin ~name ~params ~mvars ~ctxv ~hyps ~concl ~proof ~guar
   { th_name = snd name; th_loc = l; th_origin = origin; th_pnames = params_names params;
     th_guards = gs; th_ctx = sspecs l ctx; th_ctxnames = List.map fst ctx;
     th_hyps = List.map (fun (h, i) -> to_rtm h.loc i) hs; th_hypnames = hnames;
-    th_concl = to_rtm concl.loc c; th_proof = proof; th_order = ord;
+    th_lprems = lps; th_concl = to_rtm concl.loc c; th_proof = proof; th_order = ord;
     th_stmt = (hyps, concl); th_ctxsurf = ctxv; th_mvsurf = mvars }
 
 (* ---------- Noms libres (pour l'ordre des déclarations, D9) ---------- *)

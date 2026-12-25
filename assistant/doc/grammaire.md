@@ -182,6 +182,18 @@ qed
   dérivée** du même nom : ses métavariables et ses variables de contexte
   sont les métavariables de la règle (dans cet ordre), ses hypothèses en
   sont les prémisses.
+- `rule nom{params} (métavariables) : prémisses ==> φ proof π qed` : une
+  **règle dérivée à prémisses locales** (I1′). Les prémisses ont la forme
+  de celles d'une règle de théorie (§ 4), avec un nom optionnel :
+  `base : |- P(zero) ; step : [n : N] P(n) |- P(succ(n))` (sans nom, la
+  i-ième s'appelle `p`i). Dans π, une prémisse locale s'utilise comme une
+  règle sans paramètre de sorte : `step[k](ih)` — ses instances sont ses
+  variables propres, ses sous-preuves ses hypothèses ; les métavariables de
+  la règle (ici `P`) **restent fixes**. Les noms des prémisses masquent les
+  règles de même nom. Une telle règle s'utilise ensuite comme une règle de
+  la théorie : `ind_all[k. add(zero, k) = k](π₀, \k ih. π₁)`. Une règle
+  sans preuve est refusée dans un `formal`, une règle avec preuve dans une
+  `theory`. Exemple : `ind_all` dans `corpus/arith_base.formal`.
 - Une hypothèse peut être nommée, `h : φ` ; sinon, la i-ième s'appelle `h`
   (i = 1), `h2`, `h3`, … Deux hypothèses ne peuvent pas avoir le même nom.
 - Dans un fichier, les définitions et les théorèmes peuvent être donnés

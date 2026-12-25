@@ -125,7 +125,11 @@ Détails dans `doc/grammaire.md`. En bref :
 - **`.formal`** (`formal F on T uses F₁, …`) : des abréviations δ (`def`)
   et des théorèmes `theorem nom{params} (métavariables) : [contexte]
   hypothèses |- énoncé proof π qed`. Un théorème prouvé devient une
-  **règle dérivée** de même nom. Les déclarations d'un fichier peuvent
+  **règle dérivée** de même nom. Ils peuvent aussi contenir des **règles
+  dérivées à prémisses locales** `rule nom (P : …) : base : |- … ; step :
+  [n : N] … |- … ==> φ proof π qed`, où π utilise chaque prémisse locale
+  comme une règle (`step[k](ih)`), les métavariables restant fixes
+  (`Checker/Local.v`). Les déclarations d'un fichier peuvent
   venir dans n'importe quel ordre : `sfc` les trie et refuse les cycles.
 
 ## 4. Écrire des preuves

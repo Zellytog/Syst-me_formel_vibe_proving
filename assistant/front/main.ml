@@ -44,8 +44,14 @@ let report (p : project) =
               let mv = match t.th_mvsurf with [] -> "" | b -> " " ^ Pp.binders b in
               let ps = match t.th_pnames with [] -> "" | l -> "{" ^ String.concat ", " l ^ "}" in
               let r = List.assoc t.th_name f.fi_proofs in
-              pr "  theorem %s%s%s : %s%s%s\n      ordre minimal %s (énoncé %s) ; preuve de %d nœud(s), %s\n"
-                t.th_name ps mv ctx hs (Pp.term concl) (order_str r.pf_order) (order_str t.th_order)
+              let (kw, ctx, hs) = match t.th_lprems with
+                | [] -> ("theorem", ctx, hs)
+                | _ ->
+                    let (_, lps) = List.split t.th_lprems in
+                    ignore lps;
+                    ("rule", "", String.concat " ; " (List.map fst t.th_lprems) ^ " ==> ") in
+              pr "  %s %s%s%s : %s%s%s\n      ordre minimal %s (énoncé %s) ; preuve de %d nœud(s), %s\n"
+                kw t.th_name ps mv ctx hs (Pp.term concl) (order_str r.pf_order) (order_str t.th_order)
                 r.pf_size
                 (if r.pf_checked then "vérifiée par le noyau"
                  else "vérifiée par le noyau à chaque instance de sortes"))

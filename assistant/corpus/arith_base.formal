@@ -102,3 +102,21 @@ theorem zero_mul : forall n : N, mul(zero, n) = zero
 proof
   all_I(\n. induction[k. mul(zero, k) = zero, n](eq_refl, \k ih. ih))
 qed
+
+(* Une règle dérivée à prémisses locales : la récurrence sous forme
+   universelle. Les variables de la règle (P) restent fixes dans base et
+   step ; n est la variable propre de step. *)
+rule ind_all (P : [N] -> O) :
+  base : |- P(zero) ;
+  step : [n : N] P(n) |- P(succ(n))
+  ==> forall n : N, P(n)
+proof
+  all_I{N}[n. P(n)](\n. induction[k. P(k), n](base, \k ih. step[k](ih)))
+qed
+
+theorem zero_add_bis : forall n : N, add(zero, n) = n
+proof
+  ind_all[k. add(zero, k) = k](
+    conv zero = zero by eq_refl{N}[zero],
+    \k ih. conv succ(add(zero, k)) = succ(k) by succ_cong[add(zero, k), k](ih))
+qed

@@ -576,6 +576,11 @@ let rec vcat _UU039e_ _UU0398_ _UU0393_ x b =
       (ahd _UU039e_ _UU03c3_ _UU0398_' x),
       (vcat _UU039e_ _UU0398_' _UU0393_ (atl _UU039e_ _UU03c3_ _UU0398_' x) b))
 
+(** val vid : 'a1 ctx -> ('a1, 'a2) vec **)
+
+let vid _UU0393_ =
+  etas _UU0393_ _UU0393_ (fun _ z -> z)
+
 (** val vsubst :
     'a1 ctx -> 'a1 -> ('a1, 'a2) tm -> 'a1 ctx -> ('a1, 'a2) vec -> ('a1,
     'a2) tm **)
@@ -657,14 +662,6 @@ type ('rSym, 'cert, 'rName) rproof =
 and ('rSym, 'cert, 'rName) rproofs =
 | Pnil
 | Pcons of ('rSym, 'cert, 'rName) rproof * ('rSym, 'cert, 'rName) rproofs
-
-(** val thm_rrule :
-    'a1 spec list -> 'a2 rtm list -> 'a2 rtm -> ('a1, 'a2) rrule **)
-
-let thm_rrule _UU0398_ h g =
-  { rr_ctx = _UU0398_; rr_prems =
-    (map (fun h0 -> { rp_ext = []; rp_hyps = []; rp_goal = h0 }) h);
-    rr_concl = g }
 
 (** val rtm_eqb : ('a1 -> 'a1 -> bool) -> 'a1 rtm -> 'a1 rtm -> bool **)
 
@@ -1827,9 +1824,92 @@ let intuitionistic_prelude =
 let classical_prelude =
   app intuitionistic_prelude (em_rule :: [])
 
+(** val chkL :
+    ('a1 -> 'a1 -> bool) -> ('a3 -> 'a1 spec) -> ('a3 -> 'a2) -> ('a3 -> 'a3
+    -> bool) -> ('a1 spec -> 'a2 -> 'a3) -> 'a1 -> ('a1 ctx -> 'a4 -> ('a1,
+    'a2) form -> ('a1, 'a2) form -> bool) -> ('a5 -> ('a1, 'a3) rrule option)
+    -> 'a1 ctx -> ('a1, 'a2) premise list -> ('a5 -> int option) -> 'a1 ctx
+    -> ('a1, 'a2) vec -> ('a1, 'a2) form list -> ('a1, 'a2) form -> ('a3,
+    'a4, 'a5) rproof -> bool **)
+
+let chkL srt_eq_dec rspec0 rsym_of0 rsym_eq_dec0 renc0 p cert_check rule_of0 _UU0398_ locs is_loc =
+  let rec chkL0 _UU0393_ _UU03b8_ _UU039e_ _UU03c6_ = function
+  | Pax n0 ->
+    (match nth_error _UU039e_ n0 with
+     | Some _UU03c8_ ->
+       form_eqb rsym_eq_dec0 renc0 p _UU0393_ _UU03c8_ _UU03c6_
+     | None -> false)
+  | Pconv (c, _UU03c8_r, _UU03c0_') ->
+    (match elab_form srt_eq_dec rspec0 rsym_of0 p _UU0393_ _UU03c8_r with
+     | Some _UU03c8_ ->
+       (&&) (cert_check _UU0393_ c _UU03c8_ _UU03c6_)
+         (chkL0 _UU0393_ _UU03b8_ _UU039e_ _UU03c8_ _UU03c0_')
+     | None -> false)
+  | Prule (i, vr0, ps) ->
+    (match is_loc i with
+     | Some k0 ->
+       (match nth_error locs k0 with
+        | Some q ->
+          (match elab_args srt_eq_dec rspec0 rsym_of0 _UU0393_ q.p_ext vr0 with
+           | Some u ->
+             (&&)
+               (form_eqb rsym_eq_dec0 renc0 p _UU0393_
+                 (vsubst (app q.p_ext _UU0398_) p q.p_goal _UU0393_
+                   (vcat _UU0393_ q.p_ext _UU0398_ u _UU03b8_))
+                 _UU03c6_)
+               (chkL_hyps _UU0393_ _UU03b8_ _UU039e_
+                 (vsubst_list p (app q.p_ext _UU0398_) _UU0393_ q.p_hyps
+                   (vcat _UU0393_ q.p_ext _UU0398_ u _UU03b8_))
+                 ps)
+           | None -> false)
+        | None -> false)
+     | None ->
+       (match rule_of0 i with
+        | Some r0 ->
+          (match elab_rule srt_eq_dec rspec0 rsym_of0 p r0 with
+           | Some d ->
+             (match elab_args srt_eq_dec rspec0 rsym_of0 _UU0393_ d.d_ctx vr0 with
+              | Some v ->
+                (&&)
+                  (form_eqb rsym_eq_dec0 renc0 p _UU0393_
+                    (vsubst d.d_ctx p d.d_concl _UU0393_ v) _UU03c6_)
+                  (chkL_prems _UU0393_ _UU03b8_ _UU039e_ d.d_ctx v d.d_prems
+                    ps)
+              | None -> false)
+           | None -> false)
+        | None -> false))
+  and chkL_prems _UU0393_ _UU03b8_ _UU039e_ _UU0398_' v prems ps =
+    match prems with
+    | [] -> (match ps with
+             | Pnil -> true
+             | Pcons (_, _) -> false)
+    | q :: prems' ->
+      (match ps with
+       | Pnil -> false
+       | Pcons (_UU03c0_, ps') ->
+         (&&)
+           (chkL0 (app q.p_ext _UU0393_)
+             (vren _UU0398_ _UU0393_ (app q.p_ext _UU0393_) _UU03b8_
+               (wk q.p_ext _UU0393_))
+             (inst_hyps p _UU0398_' q _UU0393_ v _UU039e_)
+             (inst_goal p _UU0398_' q _UU0393_ v) _UU03c0_)
+           (chkL_prems _UU0393_ _UU03b8_ _UU039e_ _UU0398_' v prems' ps'))
+  and chkL_hyps _UU0393_ _UU03b8_ _UU039e_ hs ps =
+    match hs with
+    | [] -> (match ps with
+             | Pnil -> true
+             | Pcons (_, _) -> false)
+    | h :: hs' ->
+      (match ps with
+       | Pnil -> false
+       | Pcons (_UU03c0_, ps') ->
+         (&&) (chkL0 _UU0393_ _UU03b8_ _UU039e_ h _UU03c0_)
+           (chkL_hyps _UU0393_ _UU03b8_ _UU039e_ hs' ps'))
+  in chkL0
+
 type dtemplate = { dt_name : string; dt_arity : int; dt_guards : guard list;
                    dt_ctx : sspec list; dt_hyps : tsym rtm list;
-                   dt_concl : tsym rtm;
+                   dt_lprems : (string * tpremise) list; dt_concl : tsym rtm;
                    dt_proof : (tsym, (tsym, tname) ccert, tname) rproof }
 
 type dentry =
@@ -1904,8 +1984,9 @@ let check_with n0 p tbl ct ro _UU0393_ _UU039e_ _UU03c6_ _UU03c0_ =
     (kcert_check n0 p tbl ct) ro _UU0393_ _UU039e_ _UU03c6_ _UU03c0_
 
 (** val derived_parts :
-    bound -> bound -> table -> dtemplate -> bty list -> (((string srt
-    ctx * rSym rtm list) * rSym rtm) * (rSym, kcert, rname) rproof) option **)
+    bound -> bound -> table -> dtemplate -> bty list -> ((((string srt
+    ctx * rSym rtm list) * (string srt, rSym) rpremise list) * rSym
+    rtm) * (rSym, kcert, rname) rproof) option **)
 
 let derived_parts n0 p tbl d ps =
   if (&&) (eqb (length ps) d.dt_arity)
@@ -1914,15 +1995,69 @@ let derived_parts n0 p tbl d ps =
         | Some _UU0393_ ->
           (match inst_rtms n0 p tbl ps d.dt_hyps with
            | Some h ->
-             (match inst_rtm n0 p tbl ps d.dt_concl with
-              | Some g ->
-                (match inst_proof n0 p tbl ps d.dt_proof with
-                 | Some _UU03c0_ -> Some (((_UU0393_, h), g), _UU03c0_)
+             (match inst_prems n0 p tbl ps (map snd d.dt_lprems) with
+              | Some l ->
+                (match inst_rtm n0 p tbl ps d.dt_concl with
+                 | Some g ->
+                   (match inst_proof n0 p tbl ps d.dt_proof with
+                    | Some _UU03c0_ ->
+                      Some ((((_UU0393_, h), l), g), _UU03c0_)
+                    | None -> None)
                  | None -> None)
               | None -> None)
            | None -> None)
         | None -> None)
   else None
+
+(** val find_index : string -> string list -> int option **)
+
+let rec find_index nm = function
+| [] -> None
+| x :: l' ->
+  if (=) nm x
+  then Some 0
+  else (match find_index nm l' with
+        | Some k0 -> Some (Stdlib.Int.succ k0)
+        | None -> None)
+
+(** val loc_of : string list -> rname -> int option **)
+
+let loc_of names x =
+  match snd x with
+  | [] -> find_index (fst x) names
+  | _ :: _ -> None
+
+(** val loc_rrule :
+    bound -> bound -> table -> string srt ctx -> rSym rtm list -> (string
+    srt, rSym) rpremise list -> rSym rtm -> (string srt, rSym) rrule **)
+
+let loc_rrule _ _ _ _UU0393_ h l g =
+  { rr_ctx = _UU0393_; rr_prems =
+    (app (map (fun h0 -> { rp_ext = []; rp_hyps = []; rp_goal = h0 }) h) l);
+    rr_concl = g }
+
+(** val check_loc :
+    bound -> bound -> table -> ctable -> (rname -> (string srt, rSym) rrule
+    option) -> string list -> string srt ctx -> rSym rtm list -> (string srt,
+    rSym) rpremise list -> rSym rtm -> (rSym, kcert, rname) rproof -> bool **)
+
+let check_loc n0 p tbl ct ro names _UU0393_ h l g _UU03c0_ =
+  match elab_forms (sdec n0 p) (rspec n0 p tbl) (rsym_of n0 p tbl) (sO n0 p)
+          _UU0393_ h with
+  | Some h' ->
+    (match elab_prems (sdec n0 p) (rspec n0 p tbl) (rsym_of n0 p tbl)
+             (sO n0 p) _UU0393_ l with
+     | Some l' ->
+       (match elab_form (sdec n0 p) (rspec n0 p tbl) (rsym_of n0 p tbl)
+                (sO n0 p) _UU0393_ g with
+        | Some g' ->
+          chkL (sdec n0 p) (rspec n0 p tbl) (rsym_of n0 p tbl)
+            (rsym_eq_dec n0 p tbl) (renc n0 p tbl) (sO n0 p)
+            (kcert_check n0 p tbl ct) ro _UU0393_ l' (loc_of names) _UU0393_
+            (vid _UU0393_) h' g' _UU03c0_
+        | None -> false)
+     | None -> false)
+  | None -> false
 
 (** val derived_inst :
     bound -> bound -> table -> ctable -> (rname -> (string srt, rSym) rrule
@@ -1933,9 +2068,10 @@ let derived_inst n0 p tbl ct ro d ps =
   | Some p0 ->
     let (p2, _UU03c0_) = p0 in
     let (p3, g) = p2 in
-    let (_UU0393_, h) = p3 in
-    if check_with n0 p tbl ct ro _UU0393_ h g _UU03c0_
-    then Some (thm_rrule _UU0393_ h g)
+    let (p4, l) = p3 in
+    let (_UU0393_, h) = p4 in
+    if check_loc n0 p tbl ct ro (map fst d.dt_lprems) _UU0393_ h l g _UU03c0_
+    then Some (loc_rrule n0 p tbl _UU0393_ h l g)
     else None
   | None -> None
 
@@ -1949,7 +2085,8 @@ let checked_inst n0 p tbl d = function
    | Some p0 ->
      let (p2, _) = p0 in
      let (p3, g) = p2 in
-     let (_UU0393_, h) = p3 in Some (thm_rrule _UU0393_ h g)
+     let (p4, l) = p3 in
+     let (_UU0393_, h) = p4 in Some (loc_rrule n0 p tbl _UU0393_ h l g)
    | None -> None)
 | _ :: _ -> None
 
@@ -2431,7 +2568,7 @@ let za_proof =
 
 let d_zero_add =
   { dt_name = "zero_add"; dt_arity = 0; dt_guards = []; dt_ctx = [];
-    dt_hyps = []; dt_concl = za_stmt; dt_proof = za_proof }
+    dt_hyps = []; dt_lprems = []; dt_concl = za_stmt; dt_proof = za_proof }
 
 (** val d_succ_cong : dtemplate **)
 
@@ -2439,7 +2576,7 @@ let d_succ_cong =
   { dt_name = "succ_cong"; dt_arity = 0; dt_guards = []; dt_ctx = nN;
     dt_hyps =
     ((teq n (Rvar (0, Rnil)) (Rvar ((Stdlib.Int.succ 0), Rnil))) :: []);
-    dt_concl =
+    dt_lprems = []; dt_concl =
     (teq n (tsucc (Rvar (0, Rnil)))
       (tsucc (Rvar ((Stdlib.Int.succ 0), Rnil))));
     dt_proof = (Prule ((r "eq_subst" (n :: [])), (Rcons
@@ -2455,7 +2592,7 @@ let d_eq_sym =
   { dt_name = "eq_sym"; dt_arity = (Stdlib.Int.succ 0); dt_guards = [];
     dt_ctx = (st :: (st :: [])); dt_hyps =
     ((teq (SV 0) (Rvar (0, Rnil)) (Rvar ((Stdlib.Int.succ 0), Rnil))) :: []);
-    dt_concl =
+    dt_lprems = []; dt_concl =
     (teq (SV 0) (Rvar ((Stdlib.Int.succ 0), Rnil)) (Rvar (0, Rnil)));
     dt_proof = (Prule ((r "eq_subst" ((SV 0) :: [])), (Rcons
     ((teq (SV 0) (Rvar (0, Rnil)) (Rvar ((Stdlib.Int.succ 0), Rnil))), (Rcons
@@ -2606,8 +2743,8 @@ let chain_rule j =
   { dt_name = (cname_of j); dt_arity = 0; dt_guards = []; dt_ctx = nN;
     dt_hyps =
     ((teq n (Rvar (0, Rnil)) (Rvar ((Stdlib.Int.succ 0), Rnil))) :: []);
-    dt_concl = (teq n (Rvar (0, Rnil)) (Rvar ((Stdlib.Int.succ 0), Rnil)));
-    dt_proof =
+    dt_lprems = []; dt_concl =
+    (teq n (Rvar (0, Rnil)) (Rvar ((Stdlib.Int.succ 0), Rnil))); dt_proof =
     ((fun fO fS n -> if n=0 then fO () else fS (n-1))
        (fun _ -> Pax 0)
        (fun i -> Prule ((r (cname_of i) []), (Rcons ((Rvar (0, Rnil)), (Rcons

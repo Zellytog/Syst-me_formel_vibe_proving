@@ -43,6 +43,7 @@ Definition ArithBase__t_add_zero : dtemplate :=
      dt_guards := [];
      dt_ctx := [];
      dt_hyps := [];
+     dt_lprems := [];
      dt_concl := tall (sB "N") (teq (sB "N") (sc "add" [v 0; sc "zero" []]) (v 0));
      dt_proof := pr ("all_I", [sB "N"]) [teq (sB "N") (sc "add" [v 0; sc "zero" []]) (v 0)]
                    [ pconv
@@ -63,6 +64,7 @@ Definition ArithBase__t_add_succ : dtemplate :=
      dt_guards := [];
      dt_ctx := [];
      dt_hyps := [];
+     dt_lprems := [];
      dt_concl := tall (sB "N")
                    (tall (sB "N")
                       (teq (sB "N") (sc "add" [v 1; sc "succ" [v 0]])
@@ -102,6 +104,7 @@ Definition ArithBase__t_zero_add : dtemplate :=
      dt_guards := [];
      dt_ctx := [];
      dt_hyps := [];
+     dt_lprems := [];
      dt_concl := tall (sB "N") (teq (sB "N") (sc "add" [sc "zero" []; v 0]) (v 0));
      dt_proof := pr ("all_I", [sB "N"]) [teq (sB "N") (sc "add" [sc "zero" []; v 0]) (v 0)]
                    [ pr ("induction", []) [teq (sB "N") (sc "add" [sc "zero" []; v 0]) (v 0); v 0]
@@ -153,6 +156,7 @@ Definition ArithBase__t_succ_cong : dtemplate :=
      dt_guards := [];
      dt_ctx := [sι (sB "N"); sι (sB "N")];
      dt_hyps := [teq (sB "N") (v 0) (v 1)];
+     dt_lprems := [];
      dt_concl := teq (sB "N") (sc "succ" [v 0]) (sc "succ" [v 1]);
      dt_proof := pr ("eq_subst", [sB "N"])
                    [teq (sB "N") (sc "succ" [v 1]) (sc "succ" [v 0]); v 0; v 1]
@@ -166,6 +170,7 @@ Definition ArithBase__t_succ_add : dtemplate :=
      dt_guards := [];
      dt_ctx := [];
      dt_hyps := [];
+     dt_lprems := [];
      dt_concl := tall (sB "N")
                    (tall (sB "N")
                       (teq (sB "N") (sc "add" [sc "succ" [v 1]; v 0])
@@ -242,6 +247,7 @@ Definition ArithBase__t_succ_is_function : dtemplate :=
      dt_guards := [];
      dt_ctx := [];
      dt_hyps := [];
+     dt_lprems := [];
      dt_concl := tex (sArr (sB "N") (sB "N"))
                    (tall (sB "N")
                       (teq (sB "N") (tapp (sB "N") (sB "N") (v 1) (v 0)) (sc "succ" [v 0])));
@@ -267,6 +273,7 @@ Definition ArithBase__t_double_succ : dtemplate :=
      dt_guards := [];
      dt_ctx := [];
      dt_hyps := [];
+     dt_lprems := [];
      dt_concl := tall (sB "N")
                    (teq (sB "N") (sc "double" [sc "succ" [v 0]])
                       (sc "succ" [sc "add" [sc "succ" [v 0]; v 0]]));
@@ -305,6 +312,7 @@ Definition ArithBase__t_eq_sym : dtemplate :=
      dt_guards := [gQuant (sV 0)];
      dt_ctx := [sι (sV 0); sι (sV 0)];
      dt_hyps := [teq (sV 0) (v 0) (v 1)];
+     dt_lprems := [];
      dt_concl := teq (sV 0) (v 1) (v 0);
      dt_proof := pr ("eq_subst", [sV 0]) [teq (sV 0) (v 0) (v 1); v 0; v 1]
                    [pax 0; pr ("eq_refl", [sV 0]) [v 0] []] |}.
@@ -317,6 +325,7 @@ Definition ArithBase__t_eq_trans : dtemplate :=
      dt_guards := [gQuant (sV 0)];
      dt_ctx := [sι (sV 0); sι (sV 0); sι (sV 0)];
      dt_hyps := [teq (sV 0) (v 0) (v 1); teq (sV 0) (v 1) (v 2)];
+     dt_lprems := [];
      dt_concl := teq (sV 0) (v 0) (v 2);
      dt_proof := pr ("eq_subst", [sV 0]) [teq (sV 0) (v 1) (v 0); v 1; v 2] [pax 1; pax 0] |}.
 
@@ -328,6 +337,7 @@ Definition ArithBase__t_add_comm : dtemplate :=
      dt_guards := [];
      dt_ctx := [];
      dt_hyps := [];
+     dt_lprems := [];
      dt_concl := tall (sB "N")
                    (tall (sB "N") (teq (sB "N") (sc "add" [v 1; v 0]) (sc "add" [v 0; v 1])));
      dt_proof := pr ("all_I", [sB "N"])
@@ -402,6 +412,7 @@ Definition ArithBase__t_add_assoc : dtemplate :=
      dt_guards := [];
      dt_ctx := [];
      dt_hyps := [];
+     dt_lprems := [];
      dt_concl := tall (sB "N")
                    (tall (sB "N")
                       (tall (sB "N")
@@ -611,6 +622,7 @@ Definition ArithBase__t_zero_mul : dtemplate :=
      dt_guards := [];
      dt_ctx := [];
      dt_hyps := [];
+     dt_lprems := [];
      dt_concl := tall (sB "N") (teq (sB "N") (sc "mul" [sc "zero" []; v 0]) (sc "zero" []));
      dt_proof := pr ("all_I", [sB "N"]) [teq (sB "N") (sc "mul" [sc "zero" []; v 0]) (sc "zero" [])]
                    [ pr ("induction", [])
@@ -719,9 +731,69 @@ Definition ArithBase__t_zero_mul : dtemplate :=
                            (teq (sB "N") (sc "mul" [sc "zero" []; v 0]) (sc "zero" []))
                            (pax 0) ] ] |}.
 
+(** règle dérivée (prémisses locales) ind_all (P : [N] -> O) : base ; step ==> forall n : N, P(n)
+    ordre minimal (1,1) ; preuve de 5 nœud(s) *)
+Definition ArithBase__t_ind_all : dtemplate :=
+  {| dt_name := "ind_all";
+     dt_arity := 0;
+     dt_guards := [];
+     dt_ctx := [SSpec [sι (sB "N")] sOO];
+     dt_hyps := [];
+     dt_lprems := [ pair "base" {| tp_ext := []; tp_hyps := []; tp_goal := var 0 [sc "zero" []] |};
+                    pair "step"
+                      {| tp_ext := [sι (sB "N")];
+                         tp_hyps := [var 1 [v 0]];
+                         tp_goal := var 1 [sc "succ" [v 0]] |} ];
+     dt_concl := tall (sB "N") (var 1 [v 0]);
+     dt_proof := pr ("all_I", [sB "N"]) [var 1 [v 0]]
+                   [ pr ("induction", []) [var 2 [v 0]; v 0]
+                       [pr ("base", []) [] []; pr ("step", []) [v 0] [pax 0]] ] |}.
+
+(** théorème zero_add_bis : forall n : N, add(zero, n) = n
+    ordre minimal (1,1) ; preuve de 6 nœud(s) *)
+Definition ArithBase__t_zero_add_bis : dtemplate :=
+  {| dt_name := "zero_add_bis";
+     dt_arity := 0;
+     dt_guards := [];
+     dt_ctx := [];
+     dt_hyps := [];
+     dt_lprems := [];
+     dt_concl := tall (sB "N") (teq (sB "N") (sc "add" [sc "zero" []; v 0]) (v 0));
+     dt_proof := pr ("ind_all", []) [teq (sB "N") (sc "add" [sc "zero" []; v 0]) (v 0)]
+                   [ pconv
+                       (cc_sym
+                          (ccong
+                             [ cc_trans
+                                 (scp "rec" [sB "N"] [sc "zero" []; sc "succ" [v 1]; sc "zero" []])
+                                 (crule ("add", []) [sc "zero" []; sc "zero" []] true)
+                                 (crule ("rec_zero", [sB "N"]) [sc "zero" []; sc "succ" [v 1]] true);
+                               cc_refl ]))
+                       (teq (sB "N") (sc "zero" []) (sc "zero" []))
+                       (pr ("eq_refl", [sB "N"]) [sc "zero" []] []);
+                     pconv
+                       (cc_trans
+                          (teq (sB "N")
+                             (sc "succ" [scp "rec" [sB "N"] [sc "zero" []; sc "succ" [v 1]; v 0]])
+                             (sc "succ" [v 0]))
+                          (ccong [ccong [crule ("add", []) [sc "zero" []; v 0] true]; cc_refl])
+                          (cc_sym
+                             (ccong
+                                [ cc_trans
+                                    (scp "rec" [sB "N"]
+                                       [sc "zero" []; sc "succ" [v 1]; sc "succ" [v 0]])
+                                    (crule ("add", []) [sc "zero" []; sc "succ" [v 0]] true)
+                                    (crule ("rec_succ", [sB "N"])
+                                       [sc "zero" []; sc "succ" [v 1]; v 0]
+                                       true);
+                                  cc_refl ])))
+                       (teq (sB "N") (sc "succ" [sc "add" [sc "zero" []; v 0]]) (sc "succ" [v 0]))
+                       (pr ("succ_cong", []) [sc "add" [sc "zero" []; v 0]; v 0] [pax 0]) ] |}.
+
 (** Les règles dérivées, la plus récente en tête. *)
 Definition ArithBase__derived : dtable :=
-  [ dchecked ArithBase__t_zero_mul;
+  [ dchecked ArithBase__t_zero_add_bis;
+    dchecked ArithBase__t_ind_all;
+    dchecked ArithBase__t_zero_mul;
     dchecked ArithBase__t_add_assoc;
     dchecked ArithBase__t_add_comm;
     dlazy ArithBase__t_eq_trans;
@@ -743,7 +815,7 @@ Definition ArithBase__provable := tprovable HA__n HA__p HA__hO ArithBase__table 
 (** add_zero : forall n : N, add(n, zero) = n *)
 Theorem add_zero :
   ArithBase__provable [] [] (tall (sB "N") (teq (sB "N") (sc "add" [v 0; sc "zero" []]) (v 0))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 11 ArithBase__t_add_zero ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 13 ArithBase__t_add_zero ArithBase__valid Logic.eq_refl Logic.eq_refl). Qed.
 
 (** add_succ : forall m : N, forall n : N, add(m, succ(n)) = succ(add(m, n)) *)
 Theorem add_succ :
@@ -751,18 +823,18 @@ Theorem add_succ :
     (tall (sB "N")
        (tall (sB "N")
           (teq (sB "N") (sc "add" [v 1; sc "succ" [v 0]]) (sc "succ" [sc "add" [v 1; v 0]])))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 10 ArithBase__t_add_succ ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 12 ArithBase__t_add_succ ArithBase__valid Logic.eq_refl Logic.eq_refl). Qed.
 
 (** zero_add : forall n : N, add(zero, n) = n *)
 Theorem zero_add :
   ArithBase__provable [] [] (tall (sB "N") (teq (sB "N") (sc "add" [sc "zero" []; v 0]) (v 0))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 9 ArithBase__t_zero_add ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 11 ArithBase__t_zero_add ArithBase__valid Logic.eq_refl Logic.eq_refl). Qed.
 
 (** succ_cong (a b : N) : h : a = b |- succ(a) = succ(b) *)
 Theorem succ_cong :
   ArithBase__provable [sι (sB "N"); sι (sB "N")] [teq (sB "N") (v 0) (v 1)]
     (teq (sB "N") (sc "succ" [v 0]) (sc "succ" [v 1])).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 8 ArithBase__t_succ_cong ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 10 ArithBase__t_succ_cong ArithBase__valid Logic.eq_refl Logic.eq_refl). Qed.
 
 (** succ_add : forall m : N, forall n : N, add(succ(m), n) = succ(add(m, n)) *)
 Theorem succ_add :
@@ -770,27 +842,27 @@ Theorem succ_add :
     (tall (sB "N")
        (tall (sB "N")
           (teq (sB "N") (sc "add" [sc "succ" [v 1]; v 0]) (sc "succ" [sc "add" [v 1; v 0]])))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 7 ArithBase__t_succ_add ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 9 ArithBase__t_succ_add ArithBase__valid Logic.eq_refl Logic.eq_refl). Qed.
 
 (** succ_is_function : exists f : N -> N, forall n : N, f n = succ(n) *)
 Theorem succ_is_function :
   ArithBase__provable [] []
     (tex (sArr (sB "N") (sB "N"))
        (tall (sB "N") (teq (sB "N") (tapp (sB "N") (sB "N") (v 1) (v 0)) (sc "succ" [v 0])))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 6 ArithBase__t_succ_is_function ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 8 ArithBase__t_succ_is_function ArithBase__valid Logic.eq_refl Logic.eq_refl). Qed.
 
 (** double_succ : forall n : N, double(succ(n)) = succ(add(succ(n), n)) *)
 Theorem double_succ :
   ArithBase__provable [] []
     (tall (sB "N")
        (teq (sB "N") (sc "double" [sc "succ" [v 0]]) (sc "succ" [sc "add" [sc "succ" [v 0]; v 0]]))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 5 ArithBase__t_double_succ ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 7 ArithBase__t_double_succ ArithBase__valid Logic.eq_refl Logic.eq_refl). Qed.
 
 (** add_comm : forall m : N, forall n : N, add(m, n) = add(n, m) *)
 Theorem add_comm :
   ArithBase__provable [] []
     (tall (sB "N") (tall (sB "N") (teq (sB "N") (sc "add" [v 1; v 0]) (sc "add" [v 0; v 1])))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 2 ArithBase__t_add_comm ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 4 ArithBase__t_add_comm ArithBase__valid Logic.eq_refl Logic.eq_refl). Qed.
 
 (** add_assoc : forall a : N, forall b : N, forall c : N, add(add(a, b), c) = add(a, add(b, c)) *)
 Theorem add_assoc :
@@ -800,11 +872,16 @@ Theorem add_assoc :
           (tall (sB "N")
              (teq (sB "N") (sc "add" [sc "add" [v 2; v 1]; v 0])
                 (sc "add" [v 2; sc "add" [v 1; v 0]]))))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 1 ArithBase__t_add_assoc ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 3 ArithBase__t_add_assoc ArithBase__valid Logic.eq_refl Logic.eq_refl). Qed.
 
 (** zero_mul : forall n : N, mul(zero, n) = zero *)
 Theorem zero_mul :
   ArithBase__provable [] []
     (tall (sB "N") (teq (sB "N") (sc "mul" [sc "zero" []; v 0]) (sc "zero" []))).
-Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 0 ArithBase__t_zero_mul ArithBase__valid Logic.eq_refl). Qed.
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 2 ArithBase__t_zero_mul ArithBase__valid Logic.eq_refl Logic.eq_refl). Qed.
+
+(** zero_add_bis : forall n : N, add(zero, n) = n *)
+Theorem zero_add_bis :
+  ArithBase__provable [] [] (tall (sB "N") (teq (sB "N") (sc "add" [sc "zero" []; v 0]) (v 0))).
+Proof. exact (Kernel.valid_provable HA__n HA__p HA__hO ArithBase__table ArithBase__convs HA__rules ArithBase__derived 0 ArithBase__t_zero_add_bis ArithBase__valid Logic.eq_refl Logic.eq_refl). Qed.
 
