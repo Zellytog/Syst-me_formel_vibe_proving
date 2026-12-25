@@ -303,6 +303,44 @@ Proof.
   rewrite E1, E2. exact (fam_base ds _ _ _ Hv D).
 Qed.
 
+(** ** Les théorèmes d'une table validée
+
+    Le jugement d'un gabarit clos en sortes, contexte compris : c'est
+    l'énoncé des théorèmes des fichiers générés. Une entrée vérifiée une
+    fois ([dchecked]) d'une table valide est un théorème de la théorie de
+    base : les fichiers générés établissent la validité de la table en une
+    fois ([valid_b_valid], [vm_compute]), puis chaque théorème sans calcul. *)
+
+Definition tprovable (G : list sspec) (Ξ : list (rtm tsym)) (φ : rtm tsym) : Prop :=
+  match inst_specs n p [] G with Some Γ => kprovable Γ Ξ φ | None => False end.
+
+Lemma entry_provable d ds : valid (dchecked d :: ds) ->
+  tprovable (dt_ctx d) (dt_hyps d) (dt_concl d).
+Proof.
+  intros Hv. pose proof (valid_tail _ _ Hv) as Hv'.
+  destruct Hv as [Hok _]. unfold entry_ok, derived_inst in Hok.
+  destruct (derived_parts d []) as [[[[Γ0 H] G] π]|] eqn:Ep; [|discriminate].
+  destruct (check_with (rules_of ds) Γ0 H G π) eqn:Ec; [|discriminate].
+  revert Ep. unfold derived_parts, tprovable, kprovable.
+  destruct (Nat.eqb (List.length (@nil bty)) (dt_arity d) && forallb (guard_ok n p []) (dt_guards d));
+    [|discriminate].
+  destruct (inst_specs n p [] (dt_ctx d)) as [Γ|]; [|discriminate].
+  destruct (inst_rtms n p hO tbl [] (dt_hyps d)) as [Hr|]; [|discriminate].
+  destruct (inst_rtm n p hO tbl [] (dt_concl d)) as [Gr|]; [|discriminate].
+  destruct (inst_proof [] (dt_proof d)); [|discriminate].
+  intros Ep. injection Ep as <- <- <- <-.
+  apply check_with_sound in Ec as [Ξ' [φ' [E1 [E2 D]]]].
+  rewrite E1, E2. exact (fam_base ds _ _ _ Hv' D).
+Qed.
+
+Lemma valid_provable ds k d : valid ds -> nth_error ds k = Some (dchecked d) ->
+  tprovable (dt_ctx d) (dt_hyps d) (dt_concl d).
+Proof.
+  revert k; induction ds as [|e ds IH]; intros [|k] Hv E; cbn in E; try discriminate.
+  - injection E as ->. exact (entry_provable d ds Hv).
+  - exact (IH k (valid_tail e ds Hv) E).
+Qed.
+
 (** ** Contrôles pour le front-end
 
     Des tests booléens, sans énoncé de correction : le front-end s'en sert

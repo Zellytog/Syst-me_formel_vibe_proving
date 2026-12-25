@@ -73,7 +73,8 @@ sept secondes environ, dont trois pour les exemples vérifiés par
 (`assistant/bench/run.sh`) prennent environ deux minutes, dont l'essentiel
 pour `vm_compute` sur les plus grandes instances. Le front-end
 (`assistant/`, `dune build`) compile en quelques secondes et vérifie le
-corpus en quelques millisecondes.
+corpus en quelques millisecondes ; le corpus généré en Rocq
+(`assistant/corpus/rocq/build.sh`) compile en deux secondes environ.
 
 ## Organisation
 
@@ -375,13 +376,19 @@ par normalisation) et les fait **vérifier par le noyau extrait** : chaque
 théorème devient une règle dérivée, vérifiée une fois (`dchecked`) ou, s'il
 est paramétré par des sortes, à chaque instance (`dlazy`). Il affiche
 l'ordre minimal de chaque déclaration et de chaque théorème (énoncé et
-preuve). Voir `assistant/README.md`.
+preuve). Enfin, `sfc rocq` **génère un fichier Rocq** par fichier source :
+des tables (données seulement), la validité de la table des règles
+dérivées d'un fichier `formal` établie une fois par `vm_compute`, et un
+`Theorem` par théorème, énoncé par `tprovable` dans la théorie de base
+(le corpus généré est dans `assistant/corpus/rocq/`). Voir
+`assistant/README.md`.
 
 | Fichier | Contenu |
 |---|---|
 | `TableSig.v` | **signatures par tables** : sortes nommées (`fty string`), gabarits de sortes à variables (`sexp`) et de spécifications (`sspec`), gardes (`gQuant`, `gData`) ; une table de déclarations (nom, nombre de paramètres de sorte, gardes, gabarit) donne les constantes du **système libre** à l'ordre (n,p) (`kspec`, `K`, `Sym`), avec troncature automatique ; **symboles bruts** = symboles intrinsèques (`RSym := {σ & Sym σ}`), égalité décidable par une clé concrète injective (`key_of`, `key_inj`, `rsym_eq_dec`) ; **égalité des sortes transparente** (`sdec`, avec une unicité des preuves de `b = true` écrite à la main, `uip_true`) pour que `vm_compute` réduise les transports ; gabarits de symboles et de termes (`tsym`, `inst_rtm`), **gabarits de règles** paramétrés par des sortes (`rtemplate`, `inst_rule`) et leur recherche par nom (`rule_of`) ; **gabarits de conversions** (`ctemplate`, `crule_of`) et de certificats (`inst_cert`) ; β pour toute flèche (`beta_conv`) ; **prélude logique** (déduction naturelle intuitionniste d'ordre (n,p), tiers exclu en option) ; normalisation forte et confluence de β pour tout système par table (`table_strong_normalization`, `table_confluence`) |
-| `Kernel.v` | **le noyau** : une théorie est donnée par trois tables (constantes, conversions, règles) ; son système de calcul est engendré par les conversions (`KC`), ses certificats sont ceux de `Checker/Conv.v` (`kcert_check`, `kcert_sound`) ; les **définitions δ** (d'une `theory` comme d'un `formal`) ne sont que des entrées de ces tables ; instanciation des jugements, preuves et certificats gabarits par des sortes (`inst_proof`, noms de règles gabarits `tname`) ; **règles dérivées** (`dtemplate` : un théorème Θ ∣ H ⊢ G, éventuellement paramétré par des sortes, avec sa preuve), de deux sortes (`dentry`) : `dlazy`, disponible à une instance de sortes seulement si sa preuve instanciée est acceptée avec les règles plus anciennes, revérifiée à chaque usage (`derived_inst`) ; `dchecked`, sans paramètre de sorte, **vérifiée une fois pour toutes** : la table porte une preuve de validité (`valid`, calculable par `valid_b`) et le noyau l'utilise sans revérifier (`checked_inst`) ; une règle dérivée acceptée est admissible et s'élimine (`fam_step`, `fam_base`) ; vérificateur `kcheck`, énoncé des théorèmes `kprovable` (« le jugement s'élabore et il est dérivable dans la théorie de base »), correction `kcheck_sound` (pour une table valide) |
+| `Kernel.v` | **le noyau** : une théorie est donnée par trois tables (constantes, conversions, règles) ; son système de calcul est engendré par les conversions (`KC`), ses certificats sont ceux de `Checker/Conv.v` (`kcert_check`, `kcert_sound`) ; les **définitions δ** (d'une `theory` comme d'un `formal`) ne sont que des entrées de ces tables ; instanciation des jugements, preuves et certificats gabarits par des sortes (`inst_proof`, noms de règles gabarits `tname`) ; **règles dérivées** (`dtemplate` : un théorème Θ ∣ H ⊢ G, éventuellement paramétré par des sortes, avec sa preuve), de deux sortes (`dentry`) : `dlazy`, disponible à une instance de sortes seulement si sa preuve instanciée est acceptée avec les règles plus anciennes, revérifiée à chaque usage (`derived_inst`) ; `dchecked`, sans paramètre de sorte, **vérifiée une fois pour toutes** : la table porte une preuve de validité (`valid`, calculable par `valid_b`) et le noyau l'utilise sans revérifier (`checked_inst`) ; une règle dérivée acceptée est admissible et s'élimine (`fam_step`, `fam_base`) ; vérificateur `kcheck`, énoncé des théorèmes `kprovable` (« le jugement s'élabore et il est dérivable dans la théorie de base »), correction `kcheck_sound` (pour une table valide) ; pour les fichiers générés, `tprovable` (le même énoncé pour un contexte gabarit) et `valid_provable` : toute entrée `dchecked` d'une table valide est un théorème |
 | `Examples.v` | HA à l'ordre (2,1) écrit à la main comme le compilateur le produira : table `Arith` (zéro, successeur, `rec{s}` aux sortes de données), définitions de la théorie (`add`, `mul`, `le` et leurs δ), règles HA (prélude, axiomes, récurrence) ; conversions β, `rec_zero`, `rec_succ` ; théorèmes vérifiés par `vm_compute` (∀n. n = n directement et par récurrence, succ(0) = 0 ⇒ ⊥, et par conversion : un β-redex, un pas de rec, une chaîne de deux pas sous succ, le(0, 0)) ; le fichier `arith_base.formal` : une abréviation `double`, ∀n. add(0, n) = n par récurrence (δ et rec dans les certificats), les règles dérivées `zero_add`, `succ_cong` et `eq_sym{s}` (utilisée aux sortes N et N → N) ; rejets (preuve fausse, ∀ sur N → O, de bord à l'ordre (2,1), certificat faux, `eq_sym` à N → O, règle dérivée à preuve fausse, règle qui utilise une règle plus récente) ; `zero_add` et `succ_cong` sont vérifiées une fois (`ab_valid`), `eq_sym{s}` à chaque usage |
+| `Gen.v` | abréviations transparentes pour les fichiers générés par `sfc rocq` : termes (`sc`, `scp`, `var`, `tlam`, `tapp`, à partir de listes d'arguments), certificats (`crule`, `ccong`), preuves (`pr`) |
 | `Bench.v` | familles de preuves pour les mesures (phase 4) : n conjonctions de ⊤ ; add(0, succⁿ(0)) = succⁿ(0) par un certificat de n + 2 pas ; une chaîne de k règles dérivées dont chacune applique deux fois la précédente (coût 2ᵏ si elles sont revérifiées à chaque usage, linéaire si elles sont vérifiées une fois : `chain_16`) |
 | `Extract.v` | **extraction** en OCaml du vérificateur (`kcheck`, `rules_of`, `valid_b`…), des contrôles pour le front-end (`kform_ok`, `krule_ok`, `kconv_ok`, définis dans `Kernel.v`), des préludes, du corpus et des familles de `Bench.v`, vers `assistant/extracted/kernel.ml` (chaînes natives d'OCaml, entiers et booléens d'OCaml ; les preuves disparaissent) |
 
@@ -985,9 +992,10 @@ Au niveau interne (`Eta.v`, `Composition.v`) : `subst_id`, `subst_subst`,
   il faudrait une évidence qui itère le pas). On le valide en passant par
   la relativisation à D_N (`HA/Model.v`).
 - Assistant (`Assistant/`) : le front-end élabore les énoncés et les
-  preuves et les fait vérifier par le noyau extrait, mais ne génère pas
-  encore de fichiers Rocq (phases 7 et 8 de la feuille de route :
-  génération Rocq, tests). L'inférence des instances est l'unification du
+  preuves, les fait vérifier par le noyau extrait et génère les fichiers
+  Rocq ; reste la phase 8 de la feuille de route (tests et documentation).
+  Un théorème paramétré par des sortes n'a pas de `Theorem` dans le fichier
+  généré : il n'y est vérifié qu'à ses instances utilisées. L'inférence des instances est l'unification du
   premier ordre étendue aux motifs ; un prédicat appliqué à un terme qui
   n'est pas une variable (récurrence, `all_E`) se donne explicitement s'il
   ne se lit pas sur une sous-preuve. Un théorème paramétré par des sortes

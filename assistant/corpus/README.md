@@ -16,5 +16,7 @@ corpus`). Ordres minimaux attendus : `add_zero`, `add_succ`, `zero_add`,
 (1,1) ; `succ_is_function` : (2,1) ; `eq_sym`, `eq_trans` (paramétrés) :
 (0,1) hors instance.
 
+Les fichiers Rocq générés à partir du corpus sont dans `rocq/` (`rocq/build.sh` les régénère et les compile).
+
 Les tests de rejet (preuve fausse, instance non inférable, conversion
 impossible, quantification sur N → O, cycles…) sont dans `../tests/`.

@@ -147,6 +147,7 @@ theories/Normalization/FreeSN.v
 theories/Assistant/TableSig.v
 theories/Assistant/Kernel.v
 theories/Assistant/Examples.v
+theories/Assistant/Gen.v
 theories/Assistant/Bench.v
 theories/Assistant/Extract.v
 theories/Topos/PreAsmP.v

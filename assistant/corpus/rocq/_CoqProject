@@ -1,0 +1,10 @@
+-Q ../../../theories SF
+-Q . SFGen
+
+sig_Arith.v
+theory_HA.v
+formal_ArithBase.v
+sig_ArithPred.v
+theory_HAPred.v
+theory_PA.v
+formal_PredFacts.v

@@ -235,6 +235,23 @@ proof all_E[f. f zero = f zero, fun x : N. zero](tf) qed
   expect_error "sorte de la preuve"
     [arith; ha ""; formal "theorem t : True\nproof all_E{N -> O}[x. True, fun n : N. True](all_I(\\x. top_I)) qed\n"]
     "n'est pas quantifiable à l'ordre (2,1)";
+  (* génération Rocq (phase 7) : les fichiers versionnés du corpus sont à jour *)
+  (match Project.load ["../corpus"] with
+   | p ->
+       let d = tmpdir () in
+       let ws = Rocq.generate ~dir:d ~sf:"../../../theories" p in
+       let read f = In_channel.with_open_bin f In_channel.input_all in
+       let stale = List.filter (fun w ->
+           let ref_ = Filename.concat "../corpus/rocq" w in
+           not (Sys.file_exists ref_) || read ref_ <> read (Filename.concat d w)) ("_CoqProject" :: ws) in
+       if stale = [] then Printf.printf "ok   rocq : %d fichiers générés à jour\n" (List.length ws)
+       else (incr failures;
+             Printf.printf "ÉCHEC rocq : %s à régénérer (corpus/rocq/build.sh)\n" (String.concat ", " stale))
+   | exception Loc.Error (_, m) -> incr failures; print_endline m);
+  (* les noms Rocq des théorèmes *)
+  if Rocq.thm_ident "fun" = "fun_" && Rocq.thm_ident "pr" = "pr_" && Rocq.thm_ident "add_zero" = "add_zero"
+  then print_endline "ok   rocq : noms réservés"
+  else (incr failures; print_endline "ÉCHEC rocq : noms réservés");
   (* le noyau revérifie : une preuve altérée est refusée *)
   (match Project.load ["../corpus"] with
    | p ->

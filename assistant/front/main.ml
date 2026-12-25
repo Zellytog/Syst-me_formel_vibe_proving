@@ -54,14 +54,37 @@ let report (p : project) =
 
 let usage () =
   prerr_endline "usage : sfc [check] FICHIERS-OU-DOSSIERS…";
+  prerr_endline "        sfc rocq [-o DOSSIER] [--sf THEORIES] FICHIERS-OU-DOSSIERS…";
   exit 2
+
+(* sfc rocq [-o DIR] [--sf DIR] FICHIERS… *)
+let rocq_args args =
+  let rec go out sf files = function
+    | "-o" :: d :: r -> go d sf files r
+    | "--sf" :: d :: r -> go out d files r
+    | f :: r -> go out sf (f :: files) r
+    | [] -> (out, sf, List.rev files) in
+  go "rocq" "theories" [] args
 
 let run () =
   let args = List.tl (Array.to_list Sys.argv) in
-  let args = match args with "check" :: r -> r | r -> r in
+  let (mode, args) = match args with
+    | "check" :: r -> (`Check, r)
+    | "rocq" :: r -> (`Rocq, r)
+    | r -> (`Check, r) in
+  let (out, sf, args) = match mode with
+    | `Rocq -> rocq_args args
+    | `Check -> ("", "", args) in
   if args = [] then usage ();
   try
     let p = Project.load args in
+    if mode = `Rocq then begin
+      let ws = Rocq.generate ~dir:out ~sf p in
+      List.iter (fun w -> pr "%s\n" (Filename.concat out w)) ws;
+      pr "%d fichier(s) Rocq écrit(s) dans %s (compiler : cd %s && rocq makefile -f _CoqProject -o Makefile && make).\n"
+        (List.length ws) out out;
+      exit 0
+    end;
     report p;
     let nthm = Hashtbl.fold (fun _ i acc -> match i with
         | IFormal f -> acc + List.length f.fi_proofs | _ -> acc) p.infos 0 in

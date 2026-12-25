@@ -1,0 +1,8 @@
+*.vo
+*.vos
+*.vok
+*.glob
+.*.aux
+Makefile
+Makefile.conf
+.Makefile.d
